@@ -172,6 +172,24 @@ enum PrizeStatus {
   @@map("prize_status")
 }
 
+enum FanDrawStatus {
+  draft
+  open
+  paused
+  drawn
+  cancelled
+
+  @@map("fan_draw_status")
+}
+
+enum FanDrawGoalMetric {
+  entries
+  impressions
+  clicks
+
+  @@map("fan_draw_goal_metric")
+}
+
 // ───────────── الحسابات ─────────────
 
 model User {
@@ -216,6 +234,7 @@ model User {
   pushTokens          PushToken[]
   sponsorRequests     SponsorRequest[]          @relation("SponsorRequester")
   handledSponsorRequests SponsorRequest[]       @relation("SponsorRequestHandler")
+  drawEntries         FanDrawEntry[]
 
   @@index([guardianId])
   @@map("users")
@@ -578,6 +597,8 @@ model Sponsor {
   viewers UserRole[]
   requests SponsorRequest[]
   banners  SponsorBanner[]
+  drawPrizes FanDrawPrize[]
+  drawGoals  FanDrawGoal[]
 
   @@map("sponsors")
 }
@@ -833,6 +854,99 @@ model PushToken {
 
   @@index([userId])
   @@map("push_tokens")
+}
+
+// ───────────── قرعة المشجعين (الجلسة 20) ─────────────
+
+/// قرعة للجمهور بجوائز يقدّمها الرعاة. تُسحب تلقائياً في موعدها draw_at بشرط تحقق كل أهدافها (fan_draw_goals).
+model FanDraw {
+  id            Int           @id @default(autoincrement())
+  titleAr       String        @map("title_ar")
+  descriptionAr String?       @map("description_ar")
+  status        FanDrawStatus @default(draft)
+  /// موعد السحب المحدد مسبقاً (بتوقيت بغداد في الواجهة)
+  drawAt        DateTime      @map("draw_at") @db.Timestamptz(3)
+  /// شرط ثانوي: الاشتراك حصراً لمشتركي شبكات محددة
+  operatorOnly  Boolean       @default(false) @map("operator_only")
+  /// asiacell / zain / korek
+  operators     String[]      @default([])
+  /// أول تشغيل: منه تُحسب أهداف الظهور والنقرات
+  openedAt      DateTime?     @map("opened_at") @db.Timestamptz(3)
+  drawnAt       DateTime?     @map("drawn_at") @db.Timestamptz(3)
+  /// بذرة السحب (تُكشف بعد السحب للتحقق) وبصمة قائمة المشتركين
+  seed          String?
+  entriesHash   String?       @map("entries_hash")
+  entriesCount  Int           @default(0) @map("entries_count")
+  createdById   Int?          @map("created_by_id")
+  updatedById   Int?          @map("updated_by_id")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  prizes  FanDrawPrize[]
+  goals   FanDrawGoal[]
+  entries FanDrawEntry[]
+
+  @@index([status, drawAt])
+  @@map("fan_draws")
+}
+
+model FanDrawPrize {
+  id            Int       @id @default(autoincrement())
+  drawId        Int       @map("draw_id")
+  /// 1 = الجائزة الكبرى … حتى 10
+  rank          Int
+  titleAr       String    @map("title_ar")
+  amountIqd     Int       @default(0) @map("amount_iqd")
+  /// الراعي الذي ساهم بالجائزة
+  sponsorId     Int?      @map("sponsor_id")
+  winnerEntryId Int?      @unique @map("winner_entry_id")
+  /// نسخة ثابتة من اسم الفائز ورقمه وقت السحب
+  winnerName    String?   @map("winner_name")
+  winnerPhone   String?   @map("winner_phone")
+  deliveredAt   DateTime? @map("delivered_at") @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  draw        FanDraw       @relation(fields: [drawId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sponsor     Sponsor?      @relation(fields: [sponsorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  winnerEntry FanDrawEntry? @relation(fields: [winnerEntryId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@unique([drawId, rank])
+  @@index([sponsorId])
+  @@map("fan_draw_prizes")
+}
+
+model FanDrawGoal {
+  id        Int               @id @default(autoincrement())
+  drawId    Int               @map("draw_id")
+  sponsorId Int?              @map("sponsor_id")
+  metric    FanDrawGoalMetric
+  target    Int
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  draw    FanDraw  @relation(fields: [drawId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  sponsor Sponsor? @relation(fields: [sponsorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+  @@index([drawId])
+  @@index([sponsorId])
+  @@map("fan_draw_goals")
+}
+
+model FanDrawEntry {
+  id        Int      @id @default(autoincrement())
+  drawId    Int      @map("draw_id")
+  userId    Int      @map("user_id")
+  /// شبكة رقم المشترك وقت الاشتراك
+  operator  String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  draw  FanDraw       @relation(fields: [drawId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  prize FanDrawPrize?
+
+  @@unique([drawId, userId])
+  @@index([userId])
+  @@map("fan_draw_entries")
 }
 
 // ───────────── سجل التدقيق ─────────────

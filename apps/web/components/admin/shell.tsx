@@ -27,6 +27,7 @@ export const NAV: NavItem[] = [
   { href: '/admin/sponsors', label: 'الرعاة', icon: 'handshake', group: 'المحتوى والرعاة', show: any('sponsors.manage') },
   { href: '/admin/sponsor-requests', label: 'طلبات الرعاية', icon: 'inbox', group: 'المحتوى والرعاة', show: any('sponsors.manage') },
   { href: '/admin/banners', label: 'الراعي الدائم', icon: 'star', group: 'المحتوى والرعاة', show: any('sponsors.manage') },
+  { href: '/admin/draws', label: 'قرعة المشجعين', icon: 'ball', group: 'المحتوى والرعاة', show: any('sponsors.manage') },
   { href: '/admin/users', label: 'المستخدمون والأدوار', icon: 'users', group: 'الإدارة', show: any('users.manage') },
   { href: '/admin/audit', label: 'سجل التدقيق', icon: 'audit', group: 'الإدارة', show: any('audit.verify') },
   { href: '/admin/account', label: 'حسابي', icon: 'user', group: 'الإدارة', show: () => true },

@@ -5,6 +5,7 @@ import { Splash } from '@/components/splash';
 import { THEME_SCRIPT, ThemeToggle } from '@/components/theme-toggle';
 import './saha.css';
 import './saha-pages.css';
+import './saha-draw.css';
 
 export const metadata: Metadata = {
   title: { default: `${brand.name} — ${brand.tagline}`, template: `%s · ${brand.name}` },

@@ -9,7 +9,8 @@ import { baghdadDate } from '../format';
 import { useLoad } from '../hooks';
 import { useNav } from '../nav';
 import { invertHorizontal, useTheme } from '../theme';
-import type { Banner, Hero, MatchItem, NewsItem, Standings, TournamentSummary } from '../types';
+import type { Banner, DrawView, Hero, MatchItem, NewsItem, Standings, TournamentSummary } from '../types';
+import { DrawFab } from './draw';
 
 type Day = 'y' | 't' | 'm';
 const DAY_TABS: { key: Day; label: string }[] = [{ key: 'y', label: 'أمس' }, { key: 't', label: 'اليوم' }, { key: 'm', label: 'غداً' }];
@@ -36,6 +37,7 @@ export function HomeScreen() {
   });
   const hero = useLoad(() => api<Hero>('/home/hero').catch(() => null), []);
   const banners = useLoad(() => api<{ banners: Banner[] }>('/home/banners').then((r) => r.banners).catch(() => null), []);
+  const draws = useLoad(() => api<{ draws: DrawView[] }>('/draws').then((r) => r.draws).catch(() => [] as DrawView[]), []);
 
   const d = page.data;
   const heroData = hero.data;
@@ -46,7 +48,7 @@ export function HomeScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <BrandHeader />
-      <ScrollPage onRefresh={() => { page.refresh(); void hero.reload(); void banners.reload(); }} refreshing={page.refreshing}>
+      <ScrollPage onRefresh={() => { page.refresh(); void hero.reload(); void banners.reload(); void draws.reload(); }} refreshing={page.refreshing}>
         {page.loading && !d ? <Loading /> : page.error && !d ? (
           <View style={{ padding: 16 }}><ErrorBox message={page.error} onRetry={page.refresh} /></View>
         ) : d ? (
@@ -86,6 +88,7 @@ export function HomeScreen() {
           </>
         ) : null}
       </ScrollPage>
+      {!!draws.data?.length && <DrawFab live={draws.data.some((x) => x.status === 'open')} />}
     </View>
   );
 }

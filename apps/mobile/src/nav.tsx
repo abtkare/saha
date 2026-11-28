@@ -28,6 +28,7 @@ export type Route =
   | { name: 'sponsorRequests' }
   | { name: 'myPrizes' }
   | { name: 'prizeArchive' }
+  | { name: 'draw' }
   | { name: 'page'; slug: 'terms' | 'privacy' | 'contact' };
 
 interface Entry { key: number; route: Route; closing?: boolean }
@@ -72,6 +73,7 @@ export function routeFromPath(path: string): { tab?: TabName; route?: Route } | 
     case 'sponsor-requests': return { tab: 'account', route: { name: 'sponsorRequests' } };
     case 'prizes': return b === 'mine' ? { tab: 'account', route: { name: 'myPrizes' } } : { route: { name: 'prizeArchive' } };
     case 'my-prizes': return { tab: 'account', route: { name: 'myPrizes' } };
+    case 'draw': case 'draws': return { tab: 'home', route: { name: 'draw' } };
     case 'terms': case 'privacy': case 'contact': return { route: { name: 'page', slug: a } };
     default: return null;
   }

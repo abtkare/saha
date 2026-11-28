@@ -13,7 +13,7 @@ try{seen=sessionStorage.getItem('saha_splash')==='1'}catch(e){}
 function hide(){if(s.classList.contains('out'))return;s.classList.add('out');document.body.classList.remove('locked');try{sessionStorage.setItem('saha_splash','1')}catch(e){}}
 if(seen||location.pathname!=='/'){s.classList.add('out');s.style.display='none'}else{document.body.classList.add('locked');s.addEventListener('click',hide);setTimeout(hide,r?900:3900)}})();`;
 
-const PATCHES = [
+export const PATCHES = [
   '0.00,-3.70 3.52,-1.14 2.17,2.99 -2.17,2.99 -3.52,-1.14',
   '3.53,-4.85 2.29,-8.66 5.53,-11.00 8.76,-8.66 7.52,-4.85',
   '5.71,1.85 8.94,-0.50 12.17,1.85 10.94,5.66 6.94,5.66',

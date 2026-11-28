@@ -130,3 +130,19 @@ export interface PrizeArchive {
   tournaments: { tournament: { id: number; nameAr: string; slug: string; endsOn: string | null }; totalIqd: number; delivered: number; confirmed: number; prizes: Prize[] }[];
   next: string | null;
 }
+
+/** قرعة المشجعين (الجلسة 20) — GET /draws */
+export interface DrawSponsor { id: number; nameAr: string; logoUrl: string | null }
+export interface DrawPrize {
+  id: number; rank: number; label: string; tier: 'grand' | 'silver' | 'bronze' | 'regular'; titleAr: string; amountIqd: number;
+  sponsor: DrawSponsor | null; winner: { name: string; phone: string | null } | null;
+}
+export interface DrawGoal { id: number; metric: 'entries' | 'impressions' | 'clicks'; label: string; sponsor: DrawSponsor | null; target: number; progress: number; pct: number; met: boolean }
+export interface DrawView {
+  id: number; titleAr: string; descriptionAr: string | null;
+  status: 'draft' | 'open' | 'paused' | 'drawn' | 'cancelled'; state: 'draft' | 'open' | 'paused' | 'drawn' | 'cancelled' | 'waiting_goals'; stateLabel: string;
+  drawAt: string; drawnAt: string | null; entriesCount: number; operatorOnly: boolean; operators: string[]; operatorsText: string | null;
+  totalIqd: number; prizes: DrawPrize[]; goals: DrawGoal[]; goalsMet: boolean;
+  proof: { seed: string; entriesHash: string; entriesCount: number; method: string } | null;
+}
+export interface MyDrawStatus { entered: boolean; eligible: boolean; reason: string | null; won: { rank: number; label: string; titleAr: string; amountIqd: number } | null }
