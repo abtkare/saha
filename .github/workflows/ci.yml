@@ -331,7 +331,7 @@ jobs:
           ls -la shots
 
       - name: حفظ اللقطات في الفرع ci-shots (للمقارنة من جلسة البرمجة)
-        if: github.event_name != 'pull_request'
+        # في Pull Request أيضاً: الجلسة تراجع لقطات التصميم قبل الدمج
         run: |
           cd shots
           git init -q -b ci-shots
