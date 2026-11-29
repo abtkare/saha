@@ -119,6 +119,32 @@ try {
     await shot('29-web-knockout-finished', '/tournaments/demo-abuhaider-cup', D);
     await shot('30-web-groups-running-mobile', '/tournaments/demo-basra-groups', M);
     await shot('31-web-prizes-archive-showcase', '/prizes', D);
+    // الجلسة 20: قرعة المشجعين — قرعة بعشر جوائز، ثلاثة مشتركين، ثم «اسحب الآن»
+    const sponsors = await req('GET', '/admin/sponsors');
+    const sp = (i) => sponsors[i % Math.max(sponsors.length, 1)]?.id ?? null;
+    const titles = ['سيارة كيا سبورتاج 2027', 'آيفون 17 برو', 'شاشة سامسونج 65 بوصة', 'بلايستيشن 5', 'ساعة ذكية', 'سماعات لاسلكية', 'قميص المنتخب موقّع', 'كرة مونديال 2026', 'رصيد هاتف 50 ألف', 'رصيد هاتف 25 ألف'];
+    const draw = await req('POST', '/admin/draws', {
+      titleAr: 'قرعة مشجعي ساحة — الموسم الأول', descriptionAr: 'اشترك برقم هاتفك وادخل السحب على جوائز رعاة الموسم.',
+      drawAt: new Date(Date.now() + 2 * 86400_000 + 3 * 3600_000).toISOString(),
+      prizes: titles.map((titleAr, i) => ({ titleAr, amountIqd: [35000000, 2200000, 900000, 750000, 250000, 150000, 100000, 60000, 50000, 25000][i], sponsorId: sp(i) })),
+      goals: [{ metric: 'entries', target: 3 }],
+    });
+    await req('POST', `/admin/draws/${draw.id}/status`, { status: 'open' });
+    for (const [i, name] of ['حسين علي', 'زهراء كريم', 'مصطفى جاسم'].entries()) {
+      const phone = `0790000${String(4100 + i)}`;
+      const post = (path, body) => fetch(`${BASE}/api/v1${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+      await post('/auth/otp/request', { phone });
+      const v = await post('/auth/otp/verify', { phone, code: '000000', fullName: name, birthYear: 1995 });
+      if (v.accessToken) await fetch(`${BASE}/api/v1/me/draws/${draw.id}/enter`, { method: 'POST', headers: { authorization: `Bearer ${v.accessToken}` } });
+    }
+    await shot('32-web-home-draw-fab-mobile', '/', M);
+    await shot('33-web-draw-open', '/draw', D, { wait: 3000 });
+    await shot('34-web-draw-open-mobile', '/draw', M, { wait: 3000 });
+    await shot('35-admin-draws', '/admin/draws', D, { tokens: t });
+    await shot('36-admin-draws-mobile', '/admin/draws', M, { tokens: t });
+    await req('POST', `/admin/draws/${draw.id}/run`);
+    await shot('37-web-draw-drawn', '/draw', D, { wait: 11000 });
+    await shot('38-web-draw-drawn-mobile', '/#draw', M, { wait: 11000 });
   }
 } finally {
   sock.close(); chrome.kill();

@@ -15,7 +15,7 @@ import { MARK_PATH } from './icons';
 const APath = Animated.createAnimatedComponent(Path);
 const ACircle = Animated.createAnimatedComponent(Circle);
 
-const PATCHES = [
+export const PATCHES = [
   '0.00,-3.70 3.52,-1.14 2.17,2.99 -2.17,2.99 -3.52,-1.14',
   '3.53,-4.85 2.29,-8.66 5.53,-11.00 8.76,-8.66 7.52,-4.85',
   '5.71,1.85 8.94,-0.50 12.17,1.85 10.94,5.66 6.94,5.66',

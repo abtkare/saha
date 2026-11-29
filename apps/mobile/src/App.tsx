@@ -25,6 +25,7 @@ import { TournamentScreen, TournamentsScreen } from './screens/tournaments';
 import { StarsScreen } from './screens/road';
 import { SponsorRequestScreen, SponsorRequestsScreen } from './screens/sponsor';
 import { MyPrizesScreen, PrizeArchiveScreen } from './screens/prizes';
+import { DrawScreen } from './screens/draw';
 
 const FONT_FILES = {
   Cairo_700Bold: 'Cairo_700Bold.ttf',
@@ -65,6 +66,7 @@ function RouteScreen({ route }: { route: Route }) {
     case 'sponsorRequests': return <SponsorRequestsScreen />;
     case 'myPrizes': return <MyPrizesScreen />;
     case 'prizeArchive': return <PrizeArchiveScreen />;
+    case 'draw': return <DrawScreen />;
     case 'page': return <StaticPageScreen slug={route.slug} />;
   }
 }

@@ -319,3 +319,65 @@ export function prizeLabel(category: PrizeCategory, rank: number, titleAr?: stri
 export function formatIqd(amount: number): string {
   return `${new Intl.NumberFormat('en-US').format(amount)} د.ع`;
 }
+
+// ───────────── قرعة المشجعين (الجلسة 20) ─────────────
+
+/** حالات القرعة: مسودة ← جارية (تقبل المشتركين) ⇄ متوقفة ← سُحبت، أو ملغاة */
+export const DRAW_STATUSES = ['draft', 'open', 'paused', 'drawn', 'cancelled'] as const;
+export type DrawStatus = (typeof DRAW_STATUSES)[number];
+export const DRAW_STATUS_LABELS: Record<DrawStatus, string> = {
+  draft: 'مسودة',
+  open: 'جارية',
+  paused: 'متوقفة مؤقتاً',
+  drawn: 'سُحبت',
+  cancelled: 'ملغاة',
+};
+/** حالة العرض: الجارية بعد موعدها ولم تتحقق أهداف رعاتها تظهر «بانتظار أهداف الرعاة» */
+export type DrawState = DrawStatus | 'waiting_goals';
+export const DRAW_STATE_LABELS: Record<DrawState, string> = { ...DRAW_STATUS_LABELS, waiting_goals: 'بانتظار تحقيق أهداف الرعاة' };
+
+/** أقصى عدد جوائز (فائزين) في القرعة الواحدة */
+export const DRAW_MAX_PRIZES = 10;
+
+/** أهداف الرعاة: عدد المشتركين في القرعة، أو ظهور/نقرات شرائح الراعي منذ بدء القرعة */
+export const DRAW_GOAL_METRICS = ['entries', 'impressions', 'clicks'] as const;
+export type DrawGoalMetric = (typeof DRAW_GOAL_METRICS)[number];
+export const DRAW_GOAL_METRIC_LABELS: Record<DrawGoalMetric, string> = {
+  entries: 'عدد المشتركين في القرعة',
+  impressions: 'ظهور شرائح الراعي',
+  clicks: 'نقرات شرائح الراعي',
+};
+
+/** شبكات الهاتف في العراق ومقدّمات أرقامها (+964 75 كورك، 77 آسياسيل، 78 و79 زين) */
+export const PHONE_OPERATORS = ['asiacell', 'zain', 'korek'] as const;
+export type PhoneOperator = (typeof PHONE_OPERATORS)[number];
+export const PHONE_OPERATOR_LABELS: Record<PhoneOperator, string> = {
+  asiacell: 'آسياسيل',
+  zain: 'زين العراق',
+  korek: 'كورك',
+};
+const OPERATOR_PREFIX: Record<string, PhoneOperator> = { '75': 'korek', '77': 'asiacell', '78': 'zain', '79': 'zain' };
+
+/** شبكة الرقم العراقي (بأي صيغة يقبلها normalizeIraqiPhone)، أو null */
+export function phoneOperator(phone: string | null | undefined): PhoneOperator | null {
+  const p = phone ? normalizeIraqiPhone(phone) : null;
+  return p ? OPERATOR_PREFIX[p.slice(4, 6)] ?? null : null;
+}
+
+/** رقم مخفي للعرض العام: 0770•••4567 */
+export function maskPhone(phone: string | null | undefined): string | null {
+  const p = phone ? normalizeIraqiPhone(phone) : null;
+  return p ? `0${p.slice(4, 7)}•••${p.slice(-4)}` : null;
+}
+
+const DRAW_RANK_WORDS = ['الأولى', 'الثانية', 'الثالثة', 'الرابعة', 'الخامسة', 'السادسة', 'السابعة', 'الثامنة', 'التاسعة', 'العاشرة'];
+
+/** اسم مركز الجائزة: «الجائزة الكبرى» للأولى، ثم «الجائزة الثانية»… */
+export function drawPrizeLabel(rank: number): string {
+  return rank === 1 ? 'الجائزة الكبرى' : `الجائزة ${DRAW_RANK_WORDS[rank - 1] ?? rank}`;
+}
+
+/** فئة التصميم: الكبرى، ثم المركزان الثاني والثالث بتمييز أقل، ثم الباقي */
+export function drawTier(rank: number): 'grand' | 'silver' | 'bronze' | 'regular' {
+  return rank === 1 ? 'grand' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : 'regular';
+}
