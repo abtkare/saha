@@ -119,7 +119,7 @@ export class ReportsService {
     const kinds = reportsFor(auth.grants, auth.mfa);
     const tournamentsOf = async (ids: Ids) => this.prisma.tournament.findMany({
       where: ids === null ? {} : { id: { in: ids } }, orderBy: { id: 'desc' }, take: 200, select: { id: true, nameAr: true, status: true },
-    }).then((l) => l.map((t) => ({ id: t.id, label: `${t.nameAr} · ${TOURNAMENT_STATUS_LABELS[t.status as TournamentStatus]}` })));
+    }).then((l) => l.sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status]).map((t) => ({ id: t.id, label: `${t.nameAr} · ${TOURNAMENT_STATUS_LABELS[t.status as TournamentStatus]}` })));
     const out = [];
     for (const kind of kinds) {
       const def = REPORT_DEFS[kind];
@@ -207,7 +207,8 @@ export class ReportsService {
       if (allowed !== null && !allowed.length) throw forbidden();
       return null; // كل البطولات المسموحة
     }
-    const first = await this.prisma.tournament.findFirst({ where: allowed === null ? {} : { id: { in: allowed } }, orderBy: [{ status: 'asc' }, { id: 'desc' }], select: { id: true } });
+    const first = (await this.prisma.tournament.findMany({ where: allowed === null ? {} : { id: { in: allowed } }, orderBy: { id: 'desc' }, take: 200, select: { id: true, status: true } }))
+      .sort((a, b) => STATUS_RANK[a.status] - STATUS_RANK[b.status])[0];
     if (!first) throw new AppError(404, 'TOURNAMENT_NOT_FOUND', 'لا توجد بطولة لعرض تقريرها.');
     return first.id;
   }
@@ -341,7 +342,9 @@ export class ReportsService {
     const overdue = t.matches.filter((m) => m.resultStatus === 'scheduled' && m.kickoffAt && m.kickoffAt.getTime() < now - 3 * 3600_000).length;
 
     const insights: string[] = [];
-    insights.push(`لُعبت ${played} من ${t.matches.length} مباراة (${pct(played, t.matches.length)}%) بمعدل ${avg1(goals, counted.length)} هدف للمباراة.`);
+    insights.push(t.matches.length
+      ? `لُعبت ${played} من ${t.matches.length} مباراة (${pct(played, t.matches.length)}%) بمعدل ${avg1(goals, counted.length)} هدف للمباراة.`
+      : `لم تُجدول مباريات بعد — ${approved.length} فريق معتمد من ${t.registrations.length} طلب تسجيل.`);
     if (standings[0]?.played) insights.push(`المتصدر «${standings[0].team.nameAr}» بـ ${standings[0].points} نقطة.`);
     if (scorers[0]) insights.push(`الهداف «${playerName(players.find((x) => x.id === scorers[0].playerId))}» بـ ${scorers[0]._count._all} أهداف.`);
     if (overdue) insights.push(`${overdue} مباراة مضى موعدها بلا نتيجة مدخلة.`);
@@ -1141,6 +1144,8 @@ export class ReportsService {
 interface Period { from: string; to: string; a: Date; b: Date; prev: { from: string; to: string } }
 interface Body { scopeLabel: string; compare: boolean; kpis: KpiItem[]; insights: string[]; sections: Section[] }
 
+/** ترتيب البطولات في الاختيار: الجارية أولاً ثم المنتهية ثم التسجيل */
+const STATUS_RANK: Record<string, number> = { running: 0, finished: 1, registration: 2, draft: 3, cancelled: 4 };
 const REG_LABELS: Record<string, string> = { pending: 'قيد المراجعة', approved: 'معتمد', rejected: 'مرفوض', withdrawn: 'منسحب' };
 const DISPUTE_STATUS: Record<string, string> = { open: 'مفتوح', upheld: 'مقبول', rejected: 'مرفوض' };
 const DRAW_STATUS: Record<string, string> = { draft: 'مسودة', open: 'جارية', paused: 'متوقفة', drawn: 'سُحبت', cancelled: 'ملغاة' };
