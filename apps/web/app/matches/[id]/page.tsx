@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { MATCH_EVENT_LABELS, RESULT_STATUS_LABELS, STAGE_LABELS, TOURNAMENT_KIND_LABELS, type MatchEventType, type ResultStatus, type TournamentKind } from '@saha/shared';
 import { apiGet, type TeamRef } from '@/lib/api';
 import { kickoffDay, kickoffTime, scoreText } from '@/lib/format';
-import { Crest, EmptyCard } from '@/components/cards';
-import { PitchLines } from '@/components/mark';
+import { Crest } from '@/components/cards';
+import { Empty, Section, SubHero } from '@/components/app-ui';
+import { Icon } from '@/components/icons';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,58 +82,67 @@ export default async function MatchPage({ params }: Props) {
     );
   };
 
+  const when = m.kickoffAt ? `${kickoffDay(m.kickoffAt)} · ${kickoffTime(m.kickoffAt)}` : 'الموعد لاحقاً';
+  const TeamBig = ({ team, ok }: { team: TeamRef; ok: boolean }) => (
+    <a href={`/teams/${team.id}`} className="lp-team">
+      <span className="lp-crest"><Crest team={team} size="xl" />{ok && <span className="lp-ok" aria-label="أكّد النتيجة"><Icon name="check" size={12} /></span>}</span>
+      <b>{team.nameAr}</b>
+      {team.ownerName && <small className="muted">{team.ownerName}</small>}
+    </a>
+  );
   return (
     <>
-      <section className="hero page match-hero">
-        <PitchLines variant="hero" />
-        <div className="wrap hero-in center">
-          <nav className="crumbs" aria-label="مسار الصفحة">
-            <a href="/tournaments">البطولات</a>
-            <a href={`/tournaments/${m.tournament.slug}`}>{m.tournament.nameAr}</a>
-          </nav>
-          <article className="scoreboard" aria-label={`${m.homeTeam.nameAr} ${scoreText(m)} ${m.awayTeam.nameAr}`}>
-            <div className="sb-top">
-              <span>{[TOURNAMENT_KIND_LABELS[m.tournament.kind], stage].filter(Boolean).join(' · ')}</span>
-              <span className={`badge ${live ? 'b-live' : `s-${m.resultStatus}`}`}>{status}</span>
-            </div>
-            <div className="sb-main">
-              <a href={`/teams/${m.homeTeam.id}`} className="sb-team plain">
-                <Crest team={m.homeTeam} size="xl" />
-                <b>{m.homeTeam.nameAr}</b>
-                {m.homeTeam.ownerName && <span className="sb-owner">{m.homeTeam.ownerName}</span>}
-                {m.resultStatus !== 'scheduled' && m.homeConfirmed && <span className="sb-ok">أكّد النتيجة</span>}
-              </a>
-              <div className="sb-score">
-                <span className="num">{m.homeScore ?? '–'}</span>
-                <span className="sb-sep" aria-hidden="true">:</span>
-                <span className="num">{m.awayScore ?? '–'}</span>
-                {m.homePens !== null && m.awayPens !== null && <span className="sb-pens">ركلات الترجيح <b className="num">{m.homePens} – {m.awayPens}</b></span>}
-              </div>
-              <a href={`/teams/${m.awayTeam.id}`} className="sb-team plain">
-                <Crest team={m.awayTeam} size="xl" />
-                <b>{m.awayTeam.nameAr}</b>
-                {m.awayTeam.ownerName && <span className="sb-owner">{m.awayTeam.ownerName}</span>}
-                {m.resultStatus !== 'scheduled' && m.awayConfirmed && <span className="sb-ok">أكّد النتيجة</span>}
-              </a>
-            </div>
-            <div className="sb-scorers-row">
-              <ScorerList s="home" />
-              <ScorerList s="away" />
-            </div>
-            {live && <p className="live-text">{m.liveText}</p>}
-            <div className="sb-meta">
-              <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v5M15 3v5" /></svg>{kickoffDay(m.kickoffAt) || 'الموعد لاحقاً'}</span>
-              {m.kickoffAt && <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg><span className="num">{kickoffTime(m.kickoffAt)}</span></span>}
-              {m.venue && <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z" /><circle cx="12" cy="9" r="2.5" /></svg>{m.venue}</span>}
-            </div>
-          </article>
-        </div>
-      </section>
+      <SubHero title={`${m.homeTeam.nameAr} × ${m.awayTeam.nameAr}`} back={`/tournaments/${m.tournament.slug}`}>
+        <a href={`/tournaments/${m.tournament.slug}`} className="lp-sub">{[m.tournament.nameAr, stage].filter(Boolean).join(' · ')}</a>
+        <article className="live-panel" aria-label={`${m.homeTeam.nameAr} ${scoreText(m)} ${m.awayTeam.nameAr}`}>
+          <div className="lp-row">
+            <span className="muted small">{TOURNAMENT_KIND_LABELS[m.tournament.kind]}</span>
+            <span className={`badge ${live ? 'b-live' : `s-${m.resultStatus}`}`}>{status}</span>
+          </div>
+          <div className="lp-vs">
+            <TeamBig team={m.homeTeam} ok={m.resultStatus !== 'scheduled' && m.homeConfirmed} />
+            <span className="num lp-score">{scoreText(m)}</span>
+            <TeamBig team={m.awayTeam} ok={m.resultStatus !== 'scheduled' && m.awayConfirmed} />
+          </div>
+          {m.homePens !== null && m.awayPens !== null && <b className="small" style={{ textAlign: 'center' }}>ركلات الترجيح <span className="num">{m.homePens} – {m.awayPens}</span></b>}
+          {(scorers('home').length > 0 || scorers('away').length > 0) && (
+            <div className="lp-scorers"><ScorerList s="home" /><ScorerList s="away" /></div>
+          )}
+          {live && <p className="notice ok">{m.liveText}</p>}
+          <div className="lp-meta"><span>{when}</span>{m.venue && <span>{m.venue}</span>}</div>
+        </article>
+      </SubHero>
 
-      <section className="wrap sec split last">
-        <div className="split-main">
-          <h2>مجريات المباراة</h2>
-          {events.length === 0 ? <EmptyCard>لا توجد أحداث مسجّلة بعد.</EmptyCard> : (
+      <Section title="حالة النتيجة">
+        <div className="card text-card">
+          <p>{STATUS_HELP[m.resultStatus]}</p>
+          {deadline && <p className="muted small">مهلة الاعتراض حتى {deadline}</p>}
+          {m.resultStatus !== 'scheduled' && (
+            <p className="muted small">تأكيد {m.homeTeam.nameAr}: {m.homeConfirmed ? 'نعم' : 'لا'} · تأكيد {m.awayTeam.nameAr}: {m.awayConfirmed ? 'نعم' : 'لا'}</p>
+          )}
+          {m.resultStatus !== 'scheduled' && <p className="muted small">ورقة المباراة: {m.hasSheet ? 'مرفوعة (تظهر لأطراف المباراة)' : 'غير مرفوعة'}</p>}
+          {m.disputes.length > 0 && <span className="chip" style={{ background: 'rgba(215,38,61,.12)', color: '#B51F33' }}>اعتراضات: {m.disputes.length}</span>}
+        </div>
+      </Section>
+
+      <Section title="إحصائيات">
+        <div className="card stat-compare">
+          <div className="sc-head"><Crest team={m.homeTeam} size="sm" /><span className="muted">مقارنة</span><Crest team={m.awayTeam} size="sm" /></div>
+          {stats.map(([label, h, a]) => {
+            const total = h + a || 1;
+            return (
+              <div key={label} className="sc-row">
+                <div className="between"><b className="num">{h}</b><span>{label}</span><b className="num">{a}</b></div>
+                <div className="sc-bars" aria-hidden="true"><i className="h" style={{ width: `${(h / total) * 100}%` }} /><i className="a" style={{ width: `${(a / total) * 100}%` }} /></div>
+              </div>
+            );
+          })}
+          {mvp && <p className="sc-mvp"><EvIcon type="mvp" /> أفضل لاعب: <b>{mvp.player?.name ?? '—'}</b> <span className="muted">· {side(mvp.teamId) === 'home' ? m.homeTeam.nameAr : m.awayTeam.nameAr}</span></p>}
+        </div>
+      </Section>
+
+      <Section title="مجريات المباراة">
+          {events.length === 0 ? <Empty>لا أحداث مسجّلة.</Empty> : (
             <ol className="card timeline">
               <li className="tl-head" aria-hidden="true">
                 <span className="tl-team"><Crest team={m.homeTeam} size="sm" />{m.homeTeam.nameAr}</span>
@@ -157,40 +167,7 @@ export default async function MatchPage({ params }: Props) {
               })}
             </ol>
           )}
-        </div>
-        <div className="split-side">
-          <h2>إحصائيات</h2>
-          <div className="card stat-compare">
-            <div className="sc-head"><Crest team={m.homeTeam} size="sm" /><span className="muted">مقارنة</span><Crest team={m.awayTeam} size="sm" /></div>
-            {stats.map(([label, h, a]) => {
-              const total = h + a || 1;
-              return (
-                <div key={label} className="sc-row">
-                  <div className="between"><b className="num">{h}</b><span>{label}</span><b className="num">{a}</b></div>
-                  <div className="sc-bars" aria-hidden="true"><i className="h" style={{ width: `${(h / total) * 100}%` }} /><i className="a" style={{ width: `${(a / total) * 100}%` }} /></div>
-                </div>
-              );
-            })}
-            {mvp && <p className="sc-mvp"><EvIcon type="mvp" /> أفضل لاعب: <b>{mvp.player?.name ?? '—'}</b> <span className="muted">· {side(mvp.teamId) === 'home' ? m.homeTeam.nameAr : m.awayTeam.nameAr}</span></p>}
-          </div>
-
-          <h2>حالة النتيجة</h2>
-          <div className="card info-list">
-            <p><span className={`badge s-${m.resultStatus}`}>{RESULT_STATUS_LABELS[m.resultStatus]}</span> {STATUS_HELP[m.resultStatus]}</p>
-            <dl>
-              <div><dt>البطولة</dt><dd><a href={`/tournaments/${m.tournament.slug}`}>{m.tournament.nameAr}</a></dd></div>
-              {stage && <div><dt>المرحلة</dt><dd>{stage}</dd></div>}
-              {m.resultStatus !== 'scheduled' && <>
-                <div><dt>{m.homeTeam.nameAr}</dt><dd>{m.homeConfirmed ? 'أكّد النتيجة' : 'لم يؤكد بعد'}</dd></div>
-                <div><dt>{m.awayTeam.nameAr}</dt><dd>{m.awayConfirmed ? 'أكّد النتيجة' : 'لم يؤكد بعد'}</dd></div>
-                {deadline && <div><dt>آخر موعد للاعتراض</dt><dd>{deadline}</dd></div>}
-                <div><dt>ورقة المباراة</dt><dd>{m.hasSheet ? 'مرفوعة (تظهر لأطراف المباراة)' : 'غير مرفوعة'}</dd></div>
-                {m.disputes.length > 0 && <div><dt>الاعتراضات</dt><dd>{m.disputes.length}</dd></div>}
-              </>}
-            </dl>
-          </div>
-        </div>
-      </section>
+      </Section>
     </>
   );
 }

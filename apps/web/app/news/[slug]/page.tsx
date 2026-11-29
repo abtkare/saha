@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { apiGet, type NewsItem } from '@/lib/api';
 import { kickoffDay } from '@/lib/format';
 import { NewsCard } from '@/components/cards';
+import { Section, SubBar } from '@/components/app-ui';
 import { Paragraphs } from '@/components/page-hero';
 
 export const dynamic = 'force-dynamic';
@@ -25,8 +26,8 @@ export default async function NewsDetail({ params }: Props) {
   const others = (more ?? []).filter((n) => n.id !== p.id).slice(0, 3);
   return (
     <>
-      <section className="wrap sec">
-        <nav className="crumbs dark" aria-label="مسار الصفحة"><a href="/news">الأخبار</a></nav>
+      <SubBar title="الخبر" back="/news" />
+      <div className="wrap" style={{ paddingTop: 16 }}>
         <article className="card article">
           {p.coverUrl && <img src={p.coverUrl} alt="" className="cover" />}
           <div className="article-body">
@@ -35,14 +36,12 @@ export default async function NewsDetail({ params }: Props) {
             <div className="prose"><Paragraphs text={p.bodyAr} /></div>
           </div>
         </article>
-      </section>
+      </div>
       {others.length > 0 && (
-        <section className="wrap sec last">
-          <h2>أخبار أخرى</h2>
-          <div className="grid g300">{others.map((n) => <NewsCard key={n.id} n={n} />)}</div>
-        </section>
+        <Section title="أخبار أخرى" action="كل الأخبار" href="/news">
+          {others.map((n) => <NewsCard key={n.id} n={n} />)}
+        </Section>
       )}
-      {others.length === 0 && <div className="sec last" />}
     </>
   );
 }

@@ -1,27 +1,23 @@
-import { PitchLines } from './mark';
+import { SubBar } from './app-ui';
 
-/** رأس الصفحات الداخلية — نفس .hero الأخضر من المعاينة بارتفاع أقل (.hero.page) */
-export function PageHero({ title, text, chips, crumbs, children }: {
-  title: string; text?: string | null; chips?: (string | null | false | undefined)[]; crumbs?: { href: string; label: string }[]; children?: React.ReactNode;
+/** رأس الصفحات الداخلية — كشاشة فرعية في التطبيق: شريط الرجوع والعنوان، ثم عنوان كبير ونص وشارات */
+export function PageHero({ title, text, chips, crumbs, children, back }: {
+  title: string; text?: string | null; chips?: (string | null | false | undefined)[]; crumbs?: { href: string; label: string }[]; children?: React.ReactNode; back?: string;
 }) {
   const shown = (chips ?? []).filter(Boolean) as string[];
+  const parent = back ?? crumbs?.[crumbs.length - 1]?.href ?? '/account';
   return (
-    <section className="hero page">
-      <PitchLines variant="hero" />
-      <div className="wrap hero-in">
-        <div className="hero-text">
-          {crumbs && crumbs.length > 0 && (
-            <nav className="crumbs" aria-label="مسار الصفحة">
-              {crumbs.map((c) => <a key={c.href} href={c.href}>{c.label}</a>)}
-            </nav>
-          )}
+    <>
+      <SubBar title={title} back={parent} />
+      <header className="wrap tab-head page-head">
+        <div className="tab-head-txt">
           <h1>{title}</h1>
           {text && <p>{text}</p>}
-          {shown.length > 0 && <div className="chips">{shown.map((c) => <span key={c}>{c}</span>)}</div>}
+          {shown.length > 0 && <div className="chip-row">{shown.map((c) => <span key={c} className="chip">{c}</span>)}</div>}
           {children}
         </div>
-      </div>
-    </section>
+      </header>
+    </>
   );
 }
 
