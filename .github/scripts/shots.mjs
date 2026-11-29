@@ -45,7 +45,7 @@ let seq = 0; const pending = new Map();
 sock.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
 const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const id = ++seq; pending.set(id, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result))); sock.send(JSON.stringify({ id, method, params, sessionId })); });
 
-async function shot(name, path, [w, h], { theme = 'light', tokens = null, wait = 2500 } = {}) {
+async function shot(name, path, [w, h], { theme = 'light', tokens = null, wait = 2500, print = false } = {}) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
@@ -57,6 +57,7 @@ async function shot(name, path, [w, h], { theme = 'light', tokens = null, wait =
     (tokens ? `localStorage.setItem('saha_auth',${JSON.stringify(JSON.stringify({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }))});` : `localStorage.removeItem('saha_auth');`);
   await s('Runtime.evaluate', { expression: store });
   await s('Page.navigate', { url: `${BASE}${path}` }); await sleep(wait);
+  if (print) { await s('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(400); }
   const { result } = await s('Runtime.evaluate', { expression: 'Math.min(document.documentElement.scrollHeight, 9000)', returnByValue: true });
   const full = Math.max(h, result.value);
   await s('Emulation.setDeviceMetricsOverride', { width: w, height: full, deviceScaleFactor: 1, mobile: w < 600 }); await sleep(400);
@@ -154,6 +155,14 @@ try {
     await req('POST', `/admin/draws/${draw.id}/run`);
     await shot('37-web-draw-drawn', '/draw', D, { wait: 11000 });
     await shot('38-web-draw-drawn-mobile', '/#draw', M, { wait: 11000 });
+    // الجلسة 22: مركز التقارير — الكتالوج وتقارير بكل الأشكال (بعد بيانات العرض والقرعة)
+    await shot('47-admin-reports', '/admin/reports', D, { tokens: t });
+    await shot('48-report-executive', '/admin/reports/executive', D, { tokens: t });
+    await shot('49-report-tournament-mobile', '/admin/reports/tournament', M, { tokens: t });
+    await shot('50-report-sponsors', '/admin/reports/sponsors', D, { tokens: t });
+    await shot('51-report-finance-dark', '/admin/reports/finance', D, { tokens: t, theme: 'dark' });
+    await shot('52-report-draws-mobile', '/admin/reports/draws', M, { tokens: t });
+    await shot('53-report-executive-print', '/admin/reports/executive', [794, 1123], { tokens: t, print: true });
   }
 } finally {
   sock.close(); chrome.kill();

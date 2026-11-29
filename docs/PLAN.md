@@ -446,6 +446,7 @@ saha/
 | بوابة الراعي | `GET /sponsor/me` · `GET /sponsor/report?sponsorId=&from=&to=` · `GET /sponsor/report.csv` |
 | إدارة المحتوى | `GET/POST /admin/slides` · `GET/PATCH /admin/slides/:id` · `POST /admin/slides/:id/submit\|approve\|reject\|archive` · `GET/POST /admin/posts` · `GET/PATCH /admin/posts/:id` · `POST /admin/posts/:id/submit\|publish\|reject\|archive` · `GET/POST /admin/sponsors` · `PATCH /admin/sponsors/:id` · `GET /admin/sponsor-leads?status=` · `PATCH /admin/sponsor-leads/:id` · `GET/POST /admin/banners` · `PATCH/DELETE /admin/banners/:id` (الراعي الدائم) |
 | الملفات | `POST /uploads` (multipart بحقل `file`: JPEG/PNG/WebP حتى 5MB، 30 صورة/ساعة؛ الحقل `purpose=content` لصور المحتوى العامة؛ التحويل إلى WebP لاحقاً) |
+| التقارير (الجلسة 22) | `GET /reports` · `GET /reports/:kind?from&to&tournamentId&teamId&sponsorId` · `GET /reports/:kind/csv` — 11 نوعاً، كل دور حسب صلاحياته ونطاقه |
 | الإدارة | `/admin/*` لكل ما سبق + `GET /admin/audit/verify` · `GET /admin/tournaments` · `GET /admin/verifications` · `POST /admin/verifications/:id/decide` · `GET /admin/disputes?status=` · `POST /admin/disputes/:id/vote` |
 
 **قواعد عامة:** كل عملية تغيير تُكتب في `audit_log`، والصلاحيات تُفحص في الخادم حسب مصفوفة الأدوار، والأخطاء تُرجع برسالة عربية ورمز ثابت، وSwagger متاح على `/api/docs` للمديرين فقط.
@@ -665,3 +666,24 @@ https://claude.ai/artifact/4yE5e1UHMKrKCDTAk2YCpD
 - **الملفات:** `app/saha-app.css` (القيم منقولة من `apps/mobile/src`)، `components/app-ui.tsx` (TabHeader، SubHero، SubBar، Section، Empty، ListRow، AppPitch)، `components/icons.tsx` (أيقونات التطبيق)، `components/tab-bar.tsx`، `components/back-button.tsx`، `components/panel-tabs.tsx`.
 - **الشاشات:** الرئيسية (سلايدر 16:9 بخطوط الملعب، الراعي، «مباريات اليوم» بتبويبات بعرض كامل، شريط أفقي للبطولات، ترتيب مختصر، أخبار بصف وصورة 84)، البطولات (عنوان كبير + اختيار النوع + قائمة)، البطولة (شريط أخضر بالرجوع + هيرو + تبويبات المباريات/الترتيب/الفرق/الهدافون؛ `#table` يفتح الترتيب)، المباراة (لوحة بيضاء على الأخضر، ثم حالة النتيجة، إحصائيات، مجريات)، الفريق، الأخبار والخبر. صفحات جديدة: `/my` (فريقي)، `/account` (حسابي + الوضع الداكن)، `/search`، `/notifications`. الصفحات الأخرى (الجوائز، الرعاية، الشروط…) صارت شاشات فرعية بشريط رجوع.
 - **CI:** فحوص الصفحات الجديدة، ولقطات 39–46 (جوال) للمقارنة مع لقطات التطبيق في `ci-shots-app`.
+
+### الجلسة 22 — مركز التقارير (2026-11-29)
+- **طلب المالك:** «جميع أنواع التقارير يجب أن تكون احترافية في لوحة التحكم ولدى الرعاة، كل دور حسب تخصصه وصلاحياته».
+- **الكتالوج** في `@saha/shared`: `REPORT_KINDS` و`REPORT_DEFS` (العنوان، الوصف، الجمهور، المجموعة، الأيقونة، الصلاحيات، النطاق، هل تؤثر الفترة) و`reportsFor(grants, mfa)` و`reportsForPermissions(perms)`. التقرير يظهر لمن يملك إحدى صلاحياته (أدوار الإدارة بدخول TOTP فقط كما في `hasPermission`):
+  | التقرير | الصلاحية | النطاق |
+  |---|---|---|
+  | التنفيذي، المستخدمون والنمو | `users.manage` | كل المنصة |
+  | البطولة | `tournaments.manage` | بطولة (إلزامية) |
+  | المباريات والحكام | `tournaments.manage` أو `results.enter` | بطولة اختيارية؛ الحكم بلا إدارة بطولة يرى مبارياته فقط |
+  | الانضباط والاعتراضات | `disputes.decide` أو `tournaments.manage` | بطولة اختيارية |
+  | الفريق | `tournaments.manage` أو `team.page.edit` | فريق (مدير البطولة المقيّد: فرق بطولته؛ مدير الفريق: فريقه) |
+  | أداء الرعاة | `sponsor.reports.view` | راعٍ (الراعي: راعيه فقط) |
+  | المالي | `sponsors.manage` | كل المنصة |
+  | قرعة المشجعين | `sponsors.manage` أو `sponsor.reports.view` | راعٍ (الراعي: القرعات التي له فيها جائزة أو هدف، وأرقام الفائزين مخفية) |
+  | المحتوى | `content.draft` أو `content.publish` | كل المنصة |
+  | الأمان والتدقيق | `audit.verify` | كل المنصة |
+- **شكل موحّد** (`apps/api/src/reports/report-doc.ts`، منطق خالص + `test/report-doc.test.ts`): `ReportDoc` = العنوان، الوصف، النطاق، الفترة والمقارنة، وقت الإصدار، «أُعدّ لـ» (الاسم والأدوار)، رقم مرجعي `SAHA-XXX-YYYYMMDD-HHHH`، مؤشرات (قيمة، تغيّر %، سطر فرعي، لون)، ملخص تنفيذي نصي يُولَّد من الأرقام، وأقسام من ثلاثة أنواع: `table` (أعمدة، صفوف، مجموع) و`series` (يومي) و`bars`. `docToCsv` يصدّر التقرير كاملاً بملف واحد (BOM، منع حقن الصيغ مع إبقاء الأرقام السالبة أرقاماً).
+- **الخادم** (`apps/api/src/reports/reports.ts`): `GET /reports` (التقارير المتاحة وخيارات النطاق لكل منها)، `GET /reports/:kind?from&to&tournamentId&teamId&sponsorId`، `GET /reports/:kind/csv`. الفترة افتراضياً آخر 30 يوماً بتوقيت بغداد، وحدها 366 يوماً، والمقارنة بالفترة السابقة المساوية. النطاق يُفرض في الخادم من الأدوار (اختيار نطاق خارج المسموح ← 403). كل عرض `report.view` وكل تصدير `report.export` في سجل التدقيق. «متأخرة بلا نتيجة» = مضى موعدها بأكثر من 3 ساعات. زمن إدخال النتيجة = من موعد المباراة إلى `result_entered_at`. نقاط اللعب النظيف: الصفراء 1 والحمراء 3.
+- **الموقع:** `/admin/reports` (مركز التقارير — بطاقات مجمّعة: الإدارة العليا، البطولات والمنافسات، الرعاة والمال، المحتوى والمنصة) و`/admin/reports/:kind` (شريط أدوات: فترات جاهزة، من/إلى، النطاق، «طباعة / PDF»، «تنزيل Excel»؛ الرابط يحفظ الاختيار للمشاركة). العارض `components/reports/report-view.tsx`: ترويسة ليلية بالشعار والرقم المرجعي، بيانات التقرير، الملخص التنفيذي، المؤشرات، الرسوم والأشرطة متجاورة، الجداول (50 صفاً على الشاشة و«عرض الكل»)، وتذييل اعتماد وتوقيع يظهر في الطباعة. الطباعة A4 (`app/saha-reports.css`) تكرر رأس الجدول في كل صفحة. بوابة الراعي فيها زرا التقريرين الرسميين. عنصر «مركز التقارير» في الشريط الجانبي يظهر لكل من له تقرير.
+- **CI:** فحص `/admin/reports` و`/admin/reports/executive` و401 لـ `/api/v1/reports` بلا دخول، ولقطات 47–53 (53 بمحاكاة الطباعة). `test/reports.e2e.test.ts`: كل التقارير للمدير العام، صحة الأرقام (الأهداف، الترتيب، المتأخرة، زمن الإدخال، البطاقات، الظهور والنقرات ونسبة النقر)، نطاق الحكم ومدير البطولة ومدير الفريق والراعي، 401/403/404/400، CSV، وسجل التدقيق.
+

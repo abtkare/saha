@@ -381,3 +381,101 @@ export function drawPrizeLabel(rank: number): string {
 export function drawTier(rank: number): 'grand' | 'silver' | 'bronze' | 'regular' {
   return rank === 1 ? 'grand' : rank === 2 ? 'silver' : rank === 3 ? 'bronze' : 'regular';
 }
+
+// ───────────── مركز التقارير (الجلسة 22) ─────────────
+
+/**
+ * أنواع التقارير الاحترافية. كل تقرير يظهر لمن يملك إحدى صلاحياته، ونطاقه يتبع نطاق الدور:
+ * مدير بطولة ← بطولته، حكم ← مبارياته، مدير فريق ← فريقه، راعٍ ← راعيه. المدير العام يرى الكل.
+ */
+export const REPORT_KINDS = ['executive', 'tournament', 'matches', 'discipline', 'team', 'sponsors', 'finance', 'draws', 'content', 'users', 'audit'] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+
+/** النطاق الذي يُختار في التقرير */
+export type ReportScope = 'none' | 'tournament' | 'team' | 'sponsor';
+
+export interface ReportDef {
+  kind: ReportKind;
+  title: string;
+  description: string;
+  /** من يراه (نص للعرض) */
+  audience: string;
+  group: 'الإدارة العليا' | 'البطولات والمنافسات' | 'الرعاة والمال' | 'المحتوى والمنصة';
+  icon: 'dashboard' | 'trophy' | 'whistle' | 'flag' | 'shield' | 'chart' | 'coins' | 'ball' | 'news' | 'users' | 'audit';
+  /** أي صلاحية منها تكفي لظهوره */
+  permissions: readonly Permission[];
+  scope: ReportScope;
+  /** هل للفترة (من/إلى) أثر على أرقامه */
+  usesPeriod: boolean;
+}
+
+export const REPORT_DEFS: Record<ReportKind, ReportDef> = {
+  executive: {
+    kind: 'executive', title: 'التقرير التنفيذي للمنصة', group: 'الإدارة العليا', icon: 'dashboard', scope: 'none', usesPeriod: true,
+    description: 'صورة شاملة للمنصة: النمو، البطولات والمباريات، الرعاة والظهور، المال والجوائز، مع المقارنة بالفترة السابقة.',
+    audience: 'المدير العام', permissions: ['users.manage'],
+  },
+  tournament: {
+    kind: 'tournament', title: 'تقرير البطولة', group: 'البطولات والمنافسات', icon: 'trophy', scope: 'tournament', usesPeriod: false,
+    description: 'ملف البطولة الكامل: الفرق والتسجيل، تقدّم المباريات، الترتيب والهدافون، الانضباط، الرسوم والجوائز.',
+    audience: 'المدير العام · مدير البطولة', permissions: ['tournaments.manage'],
+  },
+  matches: {
+    kind: 'matches', title: 'تقرير المباريات والحكام', group: 'البطولات والمنافسات', icon: 'whistle', scope: 'tournament', usesPeriod: true,
+    description: 'المباريات في الفترة بحالة نتائجها، النتائج المتأخرة وغير المؤكدة، وأداء كل حكم (المباريات والنتائج والاعتراضات).',
+    audience: 'المدير العام · مدير البطولة · الحكم (مبارياته)', permissions: ['tournaments.manage', 'results.enter'],
+  },
+  discipline: {
+    kind: 'discipline', title: 'تقرير الانضباط والاعتراضات', group: 'البطولات والمنافسات', icon: 'flag', scope: 'tournament', usesPeriod: true,
+    description: 'الاعتراضات وقراراتها ومدة البت، والبطاقات الصفراء والحمراء حسب الفريق واللاعب.',
+    audience: 'المدير العام · لجنة الانضباط · مدير البطولة', permissions: ['disputes.decide', 'tournaments.manage'],
+  },
+  team: {
+    kind: 'team', title: 'تقرير الفريق', group: 'البطولات والمنافسات', icon: 'shield', scope: 'team', usesPeriod: false,
+    description: 'سجل الفريق: اللاعبون وأهدافهم وبطاقاتهم، المباريات والنتائج، البطولات المسجّل فيها، والتوثيق والجوائز.',
+    audience: 'المدير العام · مدير البطولة · مدير الفريق (فريقه)', permissions: ['tournaments.manage', 'team.page.edit'],
+  },
+  sponsors: {
+    kind: 'sponsors', title: 'تقرير أداء الرعاة', group: 'الرعاة والمال', icon: 'chart', scope: 'sponsor', usesPeriod: true,
+    description: 'الظهور والنقرات ونسبة النقر يوماً بيوم، لكل شريحة ولكل بطولة، مع المقارنة بالفترة السابقة وطلبات الرعاية.',
+    audience: 'المدير العام · مدير الرعاة · الراعي (راعيه)', permissions: ['sponsor.reports.view'],
+  },
+  finance: {
+    kind: 'finance', title: 'التقرير المالي', group: 'الرعاة والمال', icon: 'coins', scope: 'none', usesPeriod: true,
+    description: 'رسوم الاشتراك المحصّلة والمتوقعة لكل بطولة، الجوائز المعلنة والمسلّمة، جوائز القرعة، وطلبات الرعاية المقبولة.',
+    audience: 'المدير العام · مدير الرعاة', permissions: ['sponsors.manage'],
+  },
+  draws: {
+    kind: 'draws', title: 'تقرير قرعة المشجعين', group: 'الرعاة والمال', icon: 'ball', scope: 'sponsor', usesPeriod: true,
+    description: 'المشتركون يوماً بيوم وحسب الشبكة، تقدّم أهداف الرعاة، الفائزون وحالة التسليم.',
+    audience: 'المدير العام · مدير الرعاة · الراعي (قرعاته)', permissions: ['sponsors.manage', 'sponsor.reports.view'],
+  },
+  content: {
+    kind: 'content', title: 'تقرير المحتوى', group: 'المحتوى والمنصة', icon: 'news', scope: 'none', usesPeriod: true,
+    description: 'الأخبار والصفحات والشرائح حسب الحالة، النشر في الفترة، الكتّاب، وما ينتظر المراجعة.',
+    audience: 'المدير العام · محرر المحتوى', permissions: ['content.draft', 'content.publish'],
+  },
+  users: {
+    kind: 'users', title: 'تقرير المستخدمين والنمو', group: 'المحتوى والمنصة', icon: 'users', scope: 'none', usesPeriod: true,
+    description: 'التسجيلات يوماً بيوم، الحسابات حسب الحالة والشبكة، الأدوار، القاصرون وأولياء الأمور، والأجهزة المفعّلة للإشعارات.',
+    audience: 'المدير العام', permissions: ['users.manage'],
+  },
+  audit: {
+    kind: 'audit', title: 'تقرير الأمان والتدقيق', group: 'المحتوى والمنصة', icon: 'audit', scope: 'none', usesPeriod: true,
+    description: 'سلامة سلسلة سجل التدقيق، العمليات حسب النوع والمنفّذ ويوماً بيوم، ودخول الإدارة بالتحقق الثنائي.',
+    audience: 'المدير العام', permissions: ['audit.verify'],
+  },
+};
+
+export const REPORT_GROUPS = ['الإدارة العليا', 'البطولات والمنافسات', 'الرعاة والمال', 'المحتوى والمنصة'] as const;
+
+/** التقارير المتاحة لأدوار المستخدم (أي نطاق). أدوار الإدارة لا تُحسب بلا TOTP كما في hasPermission. */
+export function reportsFor(grants: readonly RoleGrant[], mfa = false): ReportKind[] {
+  return REPORT_KINDS.filter((k) => REPORT_DEFS[k].permissions.some((p) =>
+    grants.some((g) => (!MFA_ROLES.includes(g.role) || mfa) && ROLE_PERMISSIONS[g.role]?.includes(p))));
+}
+
+/** نفس الفحص من قائمة الصلاحيات الفعلية (الواجهة: me.permissions) */
+export function reportsForPermissions(perms: readonly string[]): ReportKind[] {
+  return REPORT_KINDS.filter((k) => REPORT_DEFS[k].permissions.some((p) => perms.includes(p)));
+}

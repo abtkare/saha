@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { TIMEZONE, type Permission } from '@saha/shared';
+import { TIMEZONE, reportsForPermissions, type Permission } from '@saha/shared';
 import { LoginCard, SessionContext, useSessionState, type Session } from '@/components/auth';
 import { Mark } from '@/components/mark';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -15,6 +15,7 @@ export const NAV_GROUPS = ['نظرة عامة', 'البطولات', 'المحت�
 
 export const NAV: NavItem[] = [
   { href: '/admin', label: 'لوحة المؤشرات', icon: 'dashboard', group: 'نظرة عامة', show: () => true },
+  { href: '/admin/reports', label: 'مركز التقارير', icon: 'report', group: 'نظرة عامة', show: (s) => reportsForPermissions(s.me?.permissions ?? []).length > 0 },
   { href: '/admin/analytics', label: 'تحليلات الرعاة', icon: 'chart', group: 'نظرة عامة', show: any('sponsor.reports.view') },
   { href: '/admin/tournaments', label: 'البطولات', icon: 'trophy', group: 'البطولات', show: any('tournaments.manage') },
   { href: '/admin/fees', label: 'رسوم الاشتراك', icon: 'coins', group: 'البطولات', show: any('tournaments.manage') },
