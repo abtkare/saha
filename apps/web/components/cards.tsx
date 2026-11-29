@@ -1,22 +1,27 @@
 import { RESULT_STATUS_LABELS, TOURNAMENT_KIND_LABELS, TOURNAMENT_FORMAT_LABELS } from '@saha/shared';
 import type { MatchItem, StandingRow, TeamRef, TournamentSummary, NewsItem, Zone } from '@/lib/api';
 import { initial, kickoffDay, kickoffTime, relativeTime, scoreText, signed, tournamentProgress } from '@/lib/format';
-import { Mark, Trophy } from './mark';
+import { Trophy } from './mark';
+import { Icon } from './icons';
 
-/** بطاقة المباراة — .card.match من المعاينة */
-export function MatchCard({ m, tournamentName, withDay = false }: { m: MatchItem; tournamentName?: string; withDay?: boolean }) {
-  const href = `/matches/${m.id}`;
-  const body = (
-    <>
-      <div className="between">
-        <span className="muted">{tournamentName ?? m.tournament?.nameAr}</span>
-        <span className={`badge s-${m.resultStatus}`}>{RESULT_STATUS_LABELS[m.resultStatus]}</span>
-      </div>
-      <div className="vs"><b>{m.homeTeam.nameAr}</b><span className="num score">{scoreText(m)}</span><b>{m.awayTeam.nameAr}</b></div>
-      <div className="meta">{withDay && <span>{kickoffDay(m.kickoffAt)}</span>}<span className="num">{kickoffTime(m.kickoffAt)}</span>{m.venue && <span>{m.venue}</span>}</div>
-    </>
+/** بطاقة المباراة — نفس MatchCard في التطبيق: الشعاران والنتيجة وشارة الحالة تحتها، ثم الوقت والملعب */
+export function MatchCard({ m, tournamentName, withDay = false, showTournament = false }: { m: MatchItem; tournamentName?: string; withDay?: boolean; showTournament?: boolean }) {
+  const top = tournamentName ?? (showTournament ? m.tournament?.nameAr : undefined);
+  return (
+    <a href={`/matches/${m.id}`} className="card match" aria-label={`${m.homeTeam.nameAr} ${scoreText(m)} ${m.awayTeam.nameAr}، ${RESULT_STATUS_LABELS[m.resultStatus]}`}>
+      {top && <span className="m-top">{top}</span>}
+      <span className="m-vs">
+        <span className="m-team"><Crest team={m.homeTeam} /><b>{m.homeTeam.nameAr}</b></span>
+        <span className="m-mid"><span className="num m-score">{scoreText(m)}</span><span className={`badge sm s-${m.resultStatus}`}>{RESULT_STATUS_LABELS[m.resultStatus]}</span></span>
+        <span className="m-team"><Crest team={m.awayTeam} /><b>{m.awayTeam.nameAr}</b></span>
+      </span>
+      <span className="m-meta">
+        {withDay && <span>{kickoffDay(m.kickoffAt)}</span>}
+        <span><Icon name="clock" size={14} /><span className="num">{kickoffTime(m.kickoffAt)}</span></span>
+        {m.venue && <span><Icon name="pin" size={14} />{m.venue}</span>}
+      </span>
+    </a>
   );
-  return <a href={href} className="card match">{body}</a>;
 }
 
 /** بطاقة «مباراة اليوم» في الهيرو — .card.live من المعاينة */
@@ -36,18 +41,16 @@ export function LiveCard({ m, label }: { m: MatchItem; label: string }) {
   );
 }
 
-/** بطاقة البطولة — .card.tour من المعاينة */
+/** بطاقة البطولة — نفس TourCard في التطبيق: أيقونة الكأس ونوع النظام، الاسم، المدينة والفرق والنوع، وشريط التقدّم */
 export function TourCard({ t }: { t: TournamentSummary }) {
   const { pct, label } = tournamentProgress(t);
   const teams = t.status === 'registration' && t.maxTeams ? t.maxTeams : t._count.registrations;
   return (
     <a href={`/tournaments/${t.slug}`} className="card tour">
-      <span className="ico"><Trophy /></span>
-      <span className="kind">{TOURNAMENT_KIND_LABELS[t.kind]}</span>
-      <h3>{t.nameAr}</h3>
-      <span className="muted">{[t.city, `${teams} فرق`, TOURNAMENT_FORMAT_LABELS[t.format]].filter(Boolean).join(' · ')}</span>
+      <span className="tour-top"><span className="ico"><Trophy /></span><span className="kind">{TOURNAMENT_FORMAT_LABELS[t.format]}</span></span>
+      <span className="tour-name"><h3>{t.nameAr}</h3><span className="muted">{[t.city, `${teams} فرق`, TOURNAMENT_KIND_LABELS[t.kind]].filter(Boolean).join(' · ')}</span></span>
       <span className="progress"><i style={{ width: `${pct}%` }} /></span>
-      <span className="muted">{label}</span>
+      <span className="muted tour-label">{label}</span>
     </a>
   );
 }
@@ -106,11 +109,11 @@ export function StandingsTable({ rows, full = false }: { rows: (StandingRow & { 
   );
 }
 
-/** بطاقة الخبر — .card.news من المعاينة */
+/** الخبر — نفس NewsRow في التطبيق: صورة 84×84 والعنوان والوقت */
 export function NewsCard({ n }: { n: NewsItem }) {
   return (
     <a href={`/news/${n.slug}`} className="card news">
-      <span className="thumb">{n.coverUrl ? <img src={n.coverUrl} alt="" /> : <Mark size={64} />}</span>
+      <span className="thumb">{n.coverUrl ? <img src={n.coverUrl} alt="" loading="lazy" /> : <Icon name="news" size={28} />}</span>
       <span className="body"><b>{n.titleAr}</b><span className="muted">{relativeTime(n.publishedAt)}</span></span>
     </a>
   );

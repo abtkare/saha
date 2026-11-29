@@ -4,7 +4,8 @@ import { RESULT_STATUS_LABELS } from '@saha/shared';
 import type { Hero, HeroSlide, MatchItem } from '@/lib/api';
 import { deviceId } from '@/lib/client';
 import { kickoffTime, scoreText } from '@/lib/format';
-import { Crest, LiveCard } from './cards';
+import { Crest } from './cards';
+import { AppPitch } from './app-ui';
 
 const AUTO_MS = 6000;
 
@@ -18,38 +19,56 @@ function track(id: number, type: 'impression' | 'click') {
   } catch { /* القياس لا يعطّل الصفحة */ }
 }
 
-function MatchSlide({ s }: { s: HeroSlide }) {
-  const m = s.match!;
-  const live = m.resultStatus === 'scheduled' && m.liveText;
-  const status = live ? 'مباشر' : m.resultStatus === 'scheduled' ? RESULT_STATUS_LABELS.scheduled : `نتيجة ${RESULT_STATUS_LABELS[m.resultStatus]}`;
+/** شريحة المباراة — نفس MatchSlide في التطبيق: أرضية خضراء بخطوط الملعب، شارتان، الشعاران والنتيجة البيضاء */
+function MatchSlide({ m, label }: { m: NonNullable<HeroSlide['match']> | MatchItem; label: string }) {
+  const live = m.resultStatus === 'scheduled' && !!m.liveText;
+  const status = m.resultStatus === 'scheduled' ? (live ? 'جارية الآن' : RESULT_STATUS_LABELS.scheduled) : `نتيجة ${RESULT_STATUS_LABELS[m.resultStatus]}`;
+  const pens = 'homePens' in m && m.homePens !== null && m.awayPens !== null ? `ركلات الترجيح ${m.homePens} – ${m.awayPens}` : null;
+  const foot = live ? m.liveText : pens ?? [m.venue, kickoffTime(m.kickoffAt)].filter(Boolean).join(' · ');
   return (
     <>
-      <div className="between"><span className="muted">{s.titleAr} · {m.tournament.nameAr}</span><span className={`badge ${live ? 'b-live' : `s-${m.resultStatus}`}`}>{status}</span></div>
-      <div className="vs">
-        <div className="team"><Crest team={m.homeTeam} size="lg" /><b>{m.homeTeam.nameAr}</b></div>
-        <span className="num score-lg">{scoreText(m)}</span>
-        <div className="team"><Crest team={m.awayTeam} size="lg" /><b>{m.awayTeam.nameAr}</b></div>
-      </div>
-      {live && <p className="live-text">{m.liveText}</p>}
-      {m.homePens !== null && m.awayPens !== null && <p className="live-text">ركلات الترجيح <span className="num">{m.homePens} – {m.awayPens}</span></p>}
-      <div className="meta">{m.venue && <span>{m.venue}</span>}<span className="num">{kickoffTime(m.kickoffAt)}</span></div>
+      <AppPitch />
+      <span className="hs-in">
+        <span className="hs-row"><span className="chip glass">{label}</span><span className={`hs-status st-${m.resultStatus}`}>{status}</span></span>
+        <span className="hs-vs">
+          <span className="hs-team"><Crest team={m.homeTeam} size="lg" /><b>{m.homeTeam.nameAr}</b></span>
+          <span className="num hs-score">{scoreText(m)}</span>
+          <span className="hs-team"><Crest team={m.awayTeam} size="lg" /><b>{m.awayTeam.nameAr}</b></span>
+        </span>
+        <span className="hs-foot">{foot}</span>
+      </span>
     </>
   );
 }
 
 function ImageSlide({ s }: { s: HeroSlide }) {
-  // كما في التصميم الأصلي: بلا صورة (أو فشل تحميلها) تظهر أرضية الملعب
+  // كما في التطبيق: أرضية الملعب ترسم دائماً، والصورة (إن وُجدت وحُمّلت) فوقها
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [s.imageUrl]);
+  const chip = s.sponsored ? <span className="chip gold">برعاية{s.sponsor ? ` ${s.sponsor.nameAr}` : ''}</span>
+    : s.type === 'tournament' ? <span className="chip gold">البطولات</span> : s.type === 'news' ? <span className="chip glass">خبر</span> : null;
   return (
     <>
-      {s.imageUrl && !failed ? <img src={s.imageUrl} alt="" className="slide-bg" onError={() => setFailed(true)} /> : <img src="/slides/pitch.svg" alt="" className="slide-bg" />}
-      {s.sponsored && <span className="badge gold slide-badge">برعاية{s.sponsor ? ` ${s.sponsor.nameAr}` : ''}</span>}
-      <span className="slide-text">
-        <b>{s.titleAr}</b>
-        {s.subtitleAr && <span>{s.subtitleAr}</span>}
+      <AppPitch />
+      {s.imageUrl && !failed && <img src={s.imageUrl} alt="" className="slide-bg" onError={() => setFailed(true)} />}
+      <span className="hs-shade" aria-hidden="true" />
+      <span className="hs-in end">
+        {chip}
+        <b className="hs-title">{s.titleAr}</b>
+        {s.subtitleAr && <span className="hs-sub">{s.subtitleAr}</span>}
       </span>
     </>
+  );
+}
+
+/** شريحة الراعي بلا صورة: خلفية ليلية وشارة «برعاية» ذهبية */
+function SponsorSlide({ s }: { s: HeroSlide }) {
+  return (
+    <span className="hs-in end">
+      <span className="chip gold hs-corner">برعاية</span>
+      <b className="hs-title">{s.sponsor?.nameAr ?? s.titleAr}</b>
+      <span className="hs-sub">{s.subtitleAr ?? s.titleAr}</span>
+    </span>
   );
 }
 
@@ -106,7 +125,16 @@ export function HeroSlider({ initialHero, fallback }: { initialHero: Hero | null
     track(s.id, 'impression');
   }, [cur, slides]);
 
-  if (!n) return fallback ? <LiveCard m={fallback.match} label={fallback.label} /> : null;
+  if (!n) {
+    if (!fallback) return null;
+    return (
+      <div className="slider">
+        <div className="slides"><a href={`/matches/${fallback.match.id}`} className="hs-card t-match on" aria-label={`${fallback.match.homeTeam.nameAr} ${scoreText(fallback.match)} ${fallback.match.awayTeam.nameAr}`}>
+          <MatchSlide m={fallback.match} label={fallback.label} />
+        </a></div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -125,8 +153,11 @@ export function HeroSlider({ initialHero, fallback }: { initialHero: Hero | null
         {slides.map((s, k) => {
           const href = slideHref(s);
           const external = !!href && /^https:/.test(href);
-          const cls = `card ${s.type === 'match' && s.match ? 'live' : 'slide-img'}${k === cur ? ' on' : ''}`;
-          const body = s.type === 'match' && s.match ? <MatchSlide s={s} /> : <ImageSlide s={s} />;
+          const kind = s.type === 'match' && s.match ? 'match' : s.type === 'sponsor' && !s.imageUrl ? 'sponsor' : 'image';
+          const cls = `hs-card t-${kind}${k === cur ? ' on' : ''}`;
+          const round = (s.match as { round?: number | null } | null)?.round;
+          const roundLabel = round ? `مباراة اليوم · الجولة ${round}` : 'مباراة اليوم';
+          const body = kind === 'match' ? <MatchSlide m={s.match!} label={roundLabel} /> : kind === 'sponsor' ? <SponsorSlide s={s} /> : <ImageSlide s={s} />;
           const label = `${k + 1} من ${n}`;
           return href ? (
             <a key={s.id} href={href} className={cls} aria-hidden={k !== cur} tabIndex={k === cur ? 0 : -1} aria-label={`${s.titleAr} — ${label}`}

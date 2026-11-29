@@ -2,10 +2,13 @@ import type { Metadata, Viewport } from 'next';
 import { brand } from '@saha/ui';
 import { BrandSymbols, Mark } from '@/components/mark';
 import { Splash } from '@/components/splash';
-import { THEME_SCRIPT, ThemeToggle } from '@/components/theme-toggle';
+import { THEME_SCRIPT } from '@/components/theme-toggle';
+import { Icon } from '@/components/icons';
+import { TabNav } from '@/components/tab-bar';
 import './saha.css';
 import './saha-pages.css';
 import './saha-draw.css';
+import './saha-app.css';
 
 export const metadata: Metadata = {
   title: { default: `${brand.name} — ${brand.tagline}`, template: `%s · ${brand.name}` },
@@ -15,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 // الافتراضي فاتح؛ الداكن يُفعَّل بزر في الرأس ويُحفظ (لا تحويل تلقائي مع وضع الآيفون)
-export const viewport: Viewport = { themeColor: '#0B6E4F', viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#F6F3EC', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -36,32 +39,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="top">
           <div className="wrap top-in">
             <a href="/" className="brand" aria-label={`${brand.name} — الرئيسية`}>
-              <Mark size={44} />
+              <Mark size={40} />
               <span>{brand.name}</span>
             </a>
-            <nav className="nav" aria-label="القائمة">
-              <a href="/#matches">المباريات</a>
-              <a href="/tournaments">البطولات</a>
-              <a href="/news">الأخبار</a>
-              <a href="/prizes">الجوائز</a>
-              <a href="/sponsor">كن راعياً</a>
-            </nav>
+            <TabNav variant="top" />
             <div className="top-act">
-              <ThemeToggle />
-              <a href="/app" className="btn btn-primary">حمّل التطبيق</a>
+              <a href="/search" className="icon-btn" aria-label="بحث"><Icon name="search" size={20} /></a>
+              <a href="/notifications" className="icon-btn" aria-label="الإشعارات"><Icon name="bell" size={20} /></a>
             </div>
           </div>
         </header>
 
-        <main>{children}</main>
+        <main className="app-main">{children}</main>
 
-        <footer className="foot">
-          <div className="wrap foot-in">
-            <span className="brand light"><Mark size={32} /><span>{brand.name}</span></span>
-            <nav aria-label="روابط التذييل"><a href="/terms">الشروط</a><a href="/privacy">الخصوصية</a><a href="/contact">تواصل معنا</a><a href="/sponsor/portal">بوابة الرعاة</a><a href="/admin">الإدارة</a></nav>
-            <span>جمعية الميثاق الأعظم · نسخة تجريبية</span>
-          </div>
-        </footer>
+        <TabNav variant="bottom" />
       </body>
     </html>
   );

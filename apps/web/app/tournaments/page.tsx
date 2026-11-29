@@ -1,46 +1,36 @@
 import type { Metadata } from 'next';
 import { TOURNAMENT_KINDS, TOURNAMENT_KIND_LABELS, type TournamentKind } from '@saha/shared';
 import { apiGet, type TournamentSummary } from '@/lib/api';
-import { EmptyCard, TourCard } from '@/components/cards';
-import { PageHero } from '@/components/page-hero';
+import { TourCard } from '@/components/cards';
+import { Empty, TabHeader } from '@/components/app-ui';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'البطولات' };
 
 type Props = { searchParams: Promise<{ kind?: string }> };
+const ORDER = ['running', 'registration', 'finished', 'cancelled'];
 
-/** كل البطولات بفلتر الأنواع الثلاثة — من .tabs و.card.tour في المعاينة */
+/** البطولات — نفس تبويب «البطولات» في التطبيق: عنوان كبير، اختيار النوع، وقائمة البطولات */
 export default async function TournamentsPage({ searchParams }: Props) {
   const { kind: raw } = await searchParams;
   const kind = (TOURNAMENT_KINDS as readonly string[]).includes(raw ?? '') ? (raw as TournamentKind) : undefined;
   const list = await apiGet<TournamentSummary[]>(`/tournaments${kind ? `?kind=${kind}` : ''}`);
-  const rank: Record<string, number> = { running: 0, registration: 1, finished: 2, cancelled: 3 };
-  const sorted = [...(list ?? [])].sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
-  const active = sorted.filter((t) => t.status === 'running' || t.status === 'registration');
-  const past = sorted.filter((t) => t.status === 'finished' || t.status === 'cancelled');
+  const items = (list ?? []).filter((t) => t.status !== 'draft').sort((a, b) => ORDER.indexOf(a.status) - ORDER.indexOf(b.status));
 
   return (
     <>
-      <PageHero title="البطولات" text="بطولات الفرق الشعبية، ومتابعي المؤثرين وصنّاع المحتوى، وأعضاء مجموعات فيسبوك. اختر النوع وتابع الجدول والترتيب." />
-      <section className="wrap sec">
-        <nav className="tabs self-start" aria-label="نوع البطولة">
+      <TabHeader title="البطولات" subtitle="كل جمهور يستحق بطولته" />
+      <div className="wrap">
+        <nav className="picker" aria-label="نوع البطولة">
           <a href="/tournaments" aria-current={!kind ? 'page' : undefined}>الكل</a>
           {TOURNAMENT_KINDS.map((k) => <a key={k} href={`/tournaments?kind=${k}`} aria-current={kind === k ? 'page' : undefined}>{TOURNAMENT_KIND_LABELS[k]}</a>)}
         </nav>
-        <h2>الجارية والمفتوحة للتسجيل</h2>
-        <div className="grid g240">
-          {list === null ? <EmptyCard>تعذّر تحميل البطولات الآن. حاول بعد قليل.</EmptyCard>
-            : active.length === 0 ? <EmptyCard>لا توجد بطولات جارية من هذا النوع الآن.</EmptyCard>
-            : active.map((t) => <TourCard key={t.id} t={t} />)}
-        </div>
-      </section>
-      {past.length > 0 && (
-        <section className="wrap sec last">
-          <h2>المنتهية</h2>
-          <div className="grid g240">{past.map((t) => <TourCard key={t.id} t={t} />)}</div>
-        </section>
-      )}
-      {past.length === 0 && <div className="sec last" />}
+      </div>
+      <div className="wrap stack" style={{ paddingTop: 16 }}>
+        {list === null ? <Empty icon="trophy">تعذّر تحميل البطولات الآن. حاول بعد قليل.</Empty>
+          : items.length === 0 ? <Empty icon="trophy">لا بطولات من هذا النوع بعد.</Empty>
+          : items.map((t) => <TourCard key={t.id} t={t} />)}
+      </div>
     </>
   );
 }

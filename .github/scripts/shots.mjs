@@ -74,6 +74,15 @@ try {
     const j = await (await fetch(`${BASE}/api/v1/tournaments/baghdad-sahat-2026`)).json();
     const match = j.matches?.[0]?.id ?? 1;
     const team = j.registrations?.[0]?.team?.id ?? 1;
+    // الموقع بشكل التطبيق (2026-11-29): نفس شاشات لقطات التطبيق في الفرع ci-shots-app للمقارنة
+    await shot('39-web-home-mobile', '/', M);
+    await shot('40-web-tournaments-mobile', '/tournaments', M);
+    await shot('41-web-tournament-mobile', '/tournaments/baghdad-sahat-2026', M);
+    await shot('42-web-tournament-table-mobile', '/tournaments/baghdad-sahat-2026#table', M);
+    await shot('43-web-match-mobile', `/matches/${match}`, M);
+    await shot('44-web-news-mobile', '/news', M);
+    await shot('45-web-account-mobile', '/account', M);
+    await shot('46-web-my-mobile', '/my', M);
     await shot('5-web-home-dark', '/', D, { theme: 'dark' });
     await shot('6-web-home-dark-mobile', '/', M, { theme: 'dark' });
     await shot('7-web-tournaments', '/tournaments', D);

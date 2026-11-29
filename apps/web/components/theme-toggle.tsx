@@ -13,7 +13,7 @@ export function ThemeToggle() {
     if (next) document.documentElement.setAttribute('data-theme', 'dark');
     else document.documentElement.removeAttribute('data-theme');
     try { localStorage.setItem('saha_theme', next ? 'dark' : 'light'); } catch { /* غير متاح */ }
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next ? '#0E1A24' : '#0B6E4F');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next ? '#0E1A24' : '#F6F3EC');
     setDark(next);
   };
   return (

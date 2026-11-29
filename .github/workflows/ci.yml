@@ -156,7 +156,11 @@ jobs:
           echo "$html" | grep -q 'class="splash'
           echo "$html" | grep -q 'البطولات الجارية'
           # الجلسة 6: صفحات الموقع العام واللوحة وبوابة الراعي
-          echo "$html" | grep -q 'theme-btn'
+          echo "$html" | grep -q 'class="tabbar'
+          curl -sf localhost:8098/account | grep -q 'theme-btn'
+          curl -sf localhost:8098/my | grep -q 'فريقي'
+          curl -sf "localhost:8098/search?q=%D8%A8%D8%BA%D8%AF%D8%A7%D8%AF" | grep -q 'بطولة ساحات بغداد الشعبية'
+          curl -sf localhost:8098/notifications | grep -q 'الإشعارات'
           curl -sf localhost:8098/tournaments | grep -q 'متابعو المؤثرين'
           curl -sf "localhost:8098/tournaments?kind=facebook_group" | grep -q 'بطولة أعضاء مجموعة شباب الحلة'
           curl -sf localhost:8098/news | grep -q 'saha-launch'
