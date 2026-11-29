@@ -230,8 +230,9 @@ describe('الجلسة 22 — مركز التقارير', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/csv');
     expect(res.headers.get('content-disposition')).toContain(`saha-report-sponsors-${s1}-`);
-    const text = await res.text();
-    expect(text.charCodeAt(0)).toBe(0xfeff);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // BOM ليقرأ Excel العربية (text() يحذفه)
+    const text = new TextDecoder().decode(bytes);
     expect(text).toContain('تقرير أداء الرعاة');
     expect(text).toContain('مرات الظهور,5');
     const forbidden = await fetch(`${BASE}/reports/sponsors/csv?sponsorId=${s2}`, { headers: { authorization: `Bearer ${viewer.token}` } });
