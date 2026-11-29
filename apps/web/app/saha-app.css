@@ -320,7 +320,11 @@ div.list-row{cursor:default}
 
 /* الجدول الكامل (فاز/تعادل/خسر) يتسع على الجوال كما في التطبيق: أعمدة أضيق واسم الفريق يُختصر */
 @media (max-width:600px){
-  .table th,.table td{padding-inline:4px}
-  .team-cell-name b{display:block;max-width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .team-cell-name small{display:block;max-width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .table th,.table td{padding-inline:3px}
+  .table th{font-size:11px}
+  .table th:first-child,.table td:first-child{padding-inline-start:10px;width:22px}
+  .table th:last-child,.table td:last-child{padding-inline-end:10px}
+  .team-cell{gap:6px}
+  .team-cell-name b{display:block;max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .team-cell-name small{display:block;max-width:92px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
