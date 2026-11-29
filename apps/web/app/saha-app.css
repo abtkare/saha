@@ -317,3 +317,10 @@ div.list-row{cursor:default}
 .app-sec>*,.hero-block>.wrap,.sub-hero>.wrap{width:100%}
 .app-sec-body>*{max-width:100%;min-width:0}
 .app-main{overflow-x:clip}
+
+/* الجدول الكامل (فاز/تعادل/خسر) يتسع على الجوال كما في التطبيق: أعمدة أضيق واسم الفريق يُختصر */
+@media (max-width:600px){
+  .table th,.table td{padding-inline:4px}
+  .team-cell-name b{display:block;max-width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .team-cell-name small{display:block;max-width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
