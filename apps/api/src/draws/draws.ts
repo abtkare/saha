@@ -171,7 +171,9 @@ export class DrawsService {
       if (existing) return { entered: true, entryId: existing.id, enteredAt: existing.createdAt, already: true };
       const reason = this.ineligible({ status: d.status, operatorOnly: d.operator_only, operators: d.operators ?? [] }, user?.phone ?? null, auth);
       if (reason) {
-        const code = d.status === 'paused' ? 'DRAW_PAUSED' : d.status !== 'open' ? 'DRAW_CLOSED' : !user?.phone ? 'PHONE_REQUIRED' : 'DRAW_OPERATOR_ONLY';
+        // الرمز بنفس ترتيب فحص ineligible
+        const opMiss = d.operator_only && !(d.operators ?? []).includes(phoneOperator(user?.phone) ?? '');
+        const code = !user?.phone ? 'PHONE_REQUIRED' : opMiss ? 'DRAW_OPERATOR_ONLY' : d.status === 'paused' ? 'DRAW_PAUSED' : 'DRAW_CLOSED';
         throw new AppError(code === 'DRAW_OPERATOR_ONLY' || code === 'PHONE_REQUIRED' ? 403 : 409, code, reason);
       }
       const operator = phoneOperator(user?.phone);
