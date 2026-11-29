@@ -312,3 +312,8 @@ div.list-row{cursor:default}
 .list-row .chip{align-self:center}
 .app-main .theme-btn{border-radius:999px}
 .login-wrap .login-card{margin-top:4px}
+
+/* العمود داخل الأقسام: .wrap بهامش تلقائي داخل حاوية flex عمودية ينكمش لعرض محتواه — نثبّت العرض الكامل */
+.app-sec>*,.hero-block>.wrap,.sub-hero>.wrap{width:100%}
+.app-sec-body>*{max-width:100%;min-width:0}
+.app-main{overflow-x:clip}
