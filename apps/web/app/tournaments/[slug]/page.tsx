@@ -135,7 +135,7 @@ export default async function TournamentPage({ params }: Props) {
         {open && <a href={`/sponsor/request?tournamentId=${t.id}`} className="btn btn-light small"><Icon name="trophy" size={18} />ارعَ هذه البطولة</a>}
       </SubHero>
 
-      <SponsorBubble banners={banners?.banners} />
+      <SponsorBubble banners={banners?.banners} screen="tournament" />
 
       {prizes && prizes.prizes.length > 0 && (
         <div className="wrap" id="prizes" style={{ paddingTop: 16 }}>

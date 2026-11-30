@@ -620,9 +620,31 @@ model SponsorBanner {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sponsor Sponsor? @relation(fields: [sponsorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  events  BannerEvent[]
 
   @@index([isActive, sortOrder])
   @@map("sponsor_banners")
+}
+
+/// قياس الراعي الدائم (الجلسة 24): الفقاعة (bubble) وشريحته الثابتة في السلايدر (slide).
+/// type: impression | click | dismiss. الحدود تُفرض في الخادم (BannersService.event) — لا تُضخَّم الأرقام.
+model BannerEvent {
+  id        BigInt   @id @default(autoincrement())
+  bannerId  Int      @map("banner_id")
+  placement String
+  type      String
+  deviceId  String   @map("device_id")
+  /// fan | player | team_manager | official — الإدارة والرعاة لا تُسجَّل
+  audience  String   @default("fan")
+  screen    String?
+  day       DateTime @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  banner SponsorBanner @relation(fields: [bannerId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([bannerId, createdAt])
+  @@index([deviceId, day])
+  @@map("banner_events")
 }
 
 /// الجوائز (الجلسة 16): المراكز الثلاثة الأولى (team_place) وأفضل ثلاثة لاعبين (best_player) لكل بطولة.

@@ -648,4 +648,52 @@ describe('الجلسة 14 — الراعي الدائم', () => {
     const a = await db.query(`SELECT DISTINCT action FROM audit_log WHERE entity = 'sponsor_banner' AND entity_id = $1`, [String(c.body.id)]);
     expect(a.rows.map((x) => x.action).sort()).toEqual(['banner.create', 'banner.delete', 'banner.update']);
   });
+
+  it('الجلسة 24: قياس الفقاعة والشريحة بحدود الخادم، والإدارة لا تُحسب', async () => {
+    const gca = ((await api('GET', '/home/banners')).body.banners as any[]).find((b) => b.imageUrl === '/sponsors/gca-diamond.webp');
+    const dev = `bub${run}x${randomBytes(3).toString('hex')}`;
+    const ev = (body: Record<string, unknown>, token?: string) => api('POST', `/home/banners/${gca.id}/events`, { deviceId: dev, ...body }, token);
+    // نقرة قبل أي ظهور لا تُحسب
+    expect((await ev({ placement: 'bubble', type: 'click' })).body.counted).toBe(false);
+    // الفقاعة: 3 ظهور يومياً للجهاز كحد أقصى
+    const got: boolean[] = [];
+    for (let i = 0; i < 4; i++) got.push((await ev({ placement: 'bubble', type: 'impression', screen: 'home' }, outsider.token)).body.counted);
+    expect(got).toEqual([true, true, true, false]);
+    // لكل ظهور نقرة أو إغلاق واحد فقط
+    expect((await ev({ placement: 'bubble', type: 'click' })).body.counted).toBe(true);
+    expect((await ev({ placement: 'bubble', type: 'dismiss' })).body.counted).toBe(true);
+    expect((await ev({ placement: 'bubble', type: 'dismiss' })).body.counted).toBe(true);
+    expect((await ev({ placement: 'bubble', type: 'click' })).body.counted).toBe(false);
+    // الشريحة الثابتة: ظهور واحد يومياً، والإغلاق ليس لها
+    expect((await ev({ placement: 'slide', type: 'impression' })).body.counted).toBe(true);
+    expect((await ev({ placement: 'slide', type: 'impression' })).body.counted).toBe(false);
+    expect((await ev({ placement: 'slide', type: 'dismiss' })).status).toBe(400);
+    expect((await ev({ placement: 'bubble', type: 'impression', screen: 'admin' })).status).toBe(400);
+    // الإدارة ترى الفقاعة ولا تُحسب
+    const staff = await api('POST', `/home/banners/${gca.id}/events`, { deviceId: `${dev}s`, placement: 'bubble', type: 'impression' }, admin.token);
+    expect(staff.body).toEqual({ counted: false, reason: 'staff' });
+    const rows = await db.query(`SELECT placement, type, audience, count(*)::int AS n FROM banner_events WHERE device_id LIKE $1 GROUP BY 1, 2, 3 ORDER BY 1, 2`, [`${dev}%`]);
+    expect(rows.rows).toEqual([
+      { placement: 'bubble', type: 'click', audience: 'fan', n: 1 },
+      { placement: 'bubble', type: 'dismiss', audience: 'fan', n: 2 },
+      { placement: 'bubble', type: 'impression', audience: 'fan', n: 3 },
+      { placement: 'slide', type: 'impression', audience: 'fan', n: 1 },
+    ]);
+    // فئة المشاهد في /me
+    expect((await api('GET', '/me', undefined, outsider.token)).body.bubbleAudience).toBe('fan');
+    expect((await api('GET', '/me', undefined, admin.token)).body.bubbleAudience).toBe('staff');
+    // الإحصاءات في اللوحة
+    const lr = await api('GET', '/admin/banners', undefined, sponsorMgr.token);
+    expect(lr.status, JSON.stringify(lr.body)).toBe(200);
+    const list = lr.body as any[];
+    const st = list.find((b) => b.id === gca.id).stats;
+    expect(st.bubbleViews).toBeGreaterThanOrEqual(3);
+    expect(st.bubbleReach).toBeGreaterThanOrEqual(1);
+    // تقرير أداء الرعاة فيه قسم الراعي الدائم
+    const rep = await api('GET', '/reports/sponsors', undefined, admin.token);
+    expect(rep.status, JSON.stringify(rep.body).slice(0, 300)).toBe(200);
+    const sec = (rep.body.sections as any[]).find((x) => x.id === 'permanent');
+    expect(sec.rows.find((r: any) => r.label === gca.labelAr).bv).toBeGreaterThanOrEqual(3);
+    await db.query(`DELETE FROM banner_events WHERE device_id LIKE $1`, [`${dev}%`]);
+  });
 });

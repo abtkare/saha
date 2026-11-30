@@ -89,7 +89,7 @@ export function HomeScreen() {
         ) : null}
       </ScrollPage>
       {!!draws.data?.length && <DrawFab live={draws.data.some((x) => x.status === 'open')} />}
-      <SponsorBubble banners={banners.data} />
+      <SponsorBubble banners={banners.data} screen="home" />
     </View>
   );
 }

@@ -13,6 +13,7 @@ import { useNav } from '../nav';
 import { onForegroundNotification, pathFromData } from '../push';
 import { row, T, useTheme } from '../theme';
 import { Mark } from './icons';
+import { setDropVisible } from './sponsor-bubble';
 
 const POLL_MS = 5000;
 const SHOW_MS = 6000;
@@ -54,6 +55,9 @@ export function DropNotes() {
       }
     } catch { /* نحاول في الدورة التالية */ } finally { busy.current = false; }
   }, [me, add]);
+
+  // فقاعة الراعي لا تظهر فوق إشعار منسدل (الجلسة 24)
+  useEffect(() => { setDropVisible(queue.length > 0); }, [queue.length]);
 
   // حساب جديد (دخول/خروج) ← نقطة بداية جديدة
   useEffect(() => { last.current = null; seen.current.clear(); setQueue([]); }, [me?.id]);

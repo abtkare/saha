@@ -1,7 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { MATCH_EVENT_LABELS, RESULT_STATUS_LABELS, STAGE_LABELS, TOURNAMENT_KIND_LABELS, type MatchEventType, type ResultStatus, type TournamentKind } from '@saha/shared';
-import { apiGet, type TeamRef } from '@/lib/api';
+import { apiGet, type Banner, type TeamRef } from '@/lib/api';
+import { SponsorBubble } from '@/components/sponsor-banners';
 import { kickoffDay, kickoffTime, scoreText } from '@/lib/format';
 import { Crest } from '@/components/cards';
 import { Empty, Section, SubHero } from '@/components/app-ui';
@@ -53,7 +54,9 @@ const minute = (m: number | null) => (m !== null ? `${m}′` : '');
 /** صفحة المباراة: لوحة نتيجة بشعارات الفريقين والهدافين، مجريات على خط زمني بجهتين، مقارنة إحصائية، وحالة النتيجة */
 export default async function MatchPage({ params }: Props) {
   const { id } = await params;
-  const m = /^\d+$/.test(id) ? await apiGet<MatchDetail>(`/matches/${id}`) : null;
+  const [m, banners] = /^\d+$/.test(id)
+    ? await Promise.all([apiGet<MatchDetail>(`/matches/${id}`), apiGet<{ banners: Banner[] }>('/home/banners')])
+    : [null, null];
   if (!m) notFound();
   const live = m.resultStatus === 'scheduled' && !!m.liveText;
   const stage = m.round ? `الجولة ${m.round}` : STAGE_LABELS[m.stage] ?? '';
@@ -168,6 +171,7 @@ export default async function MatchPage({ params }: Props) {
             </ol>
           )}
       </Section>
+      <SponsorBubble banners={banners?.banners} screen="match" />
     </>
   );
 }

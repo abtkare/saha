@@ -13,6 +13,7 @@ import { Boundary } from './components/boundary';
 import { TabBar } from './components/layout';
 import { DropNotes } from './components/drop-notes';
 import { Splash } from './components/splash';
+import { BubbleHost } from './components/sponsor-bubble';
 import { CI_MODE, WEB_URL } from './config';
 import { linkPath, NavProvider, StackCard, useNav, type Route, type TabName } from './nav';
 import { onNotificationOpen, setupNotifications } from './push';
@@ -117,6 +118,7 @@ function Shell({ onTheme }: { onTheme: (t: 'light' | 'dark' | null) => void }) {
       <NavProvider render={render}>
         <Links onTheme={onTheme} />
         <TabBar />
+        {!splash && <BubbleHost />}
         {!splash && <DropNotes />}
       </NavProvider>
       {splash && <Splash onDone={() => setSplash(false)} />}
