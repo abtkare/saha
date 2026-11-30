@@ -683,7 +683,9 @@ describe('الجلسة 14 — الراعي الدائم', () => {
     expect((await api('GET', '/me', undefined, outsider.token)).body.bubbleAudience).toBe('fan');
     expect((await api('GET', '/me', undefined, admin.token)).body.bubbleAudience).toBe('staff');
     // الإحصاءات في اللوحة
-    const list = (await api('GET', '/admin/banners', undefined, sponsorMgr.token)).body as any[];
+    const lr = await api('GET', '/admin/banners', undefined, sponsorMgr.token);
+    expect(lr.status, JSON.stringify(lr.body)).toBe(200);
+    const list = lr.body as any[];
     const st = list.find((b) => b.id === gca.id).stats;
     expect(st.bubbleViews).toBeGreaterThanOrEqual(3);
     expect(st.bubbleReach).toBeGreaterThanOrEqual(1);

@@ -85,7 +85,7 @@ export class BannersService {
   async stats(days = 30) {
     const rows = await this.prisma.$queryRaw<{ banner_id: number; placement: string; type: string; n: bigint; devices: bigint }[]>`
       SELECT banner_id, placement, type, count(*) AS n, count(DISTINCT device_id) AS devices
-      FROM banner_events WHERE created_at >= now() - make_interval(days => ${days})
+      FROM banner_events WHERE created_at >= now() - make_interval(days => ${days}::int)
       GROUP BY banner_id, placement, type`;
     const out = new Map<number, BannerStats>();
     for (const r of rows) {
