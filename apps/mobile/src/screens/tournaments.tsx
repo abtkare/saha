@@ -6,7 +6,7 @@ import {
 } from '@saha/shared';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { MatchCard, SponsorBanners, TeamCell, TourCard } from '../components/cards';
+import { MatchCard, SponsorBubble, TeamCell, TourCard } from '../components/cards';
 import { PrizesCard } from '../components/prizes';
 import { RoadView } from './road';
 import { Icon } from '../components/icons';
@@ -121,7 +121,6 @@ export function TournamentScreen({ slug }: { slug: string }) {
                 <Button title="ارعَ هذه البطولة" kind="light" icon="trophy" small onPress={() => push(me ? { name: 'sponsorRequest', tournamentId: t.id } : { name: 'login' })} />
               )}
             </HeroBlock>
-            {!!d.banners?.length && <View style={{ paddingHorizontal: 16, paddingTop: 16 }}><SponsorBanners banners={d.banners} /></View>}
             {!!d.prizes?.prizes.length && <View style={{ paddingHorizontal: 16, paddingTop: 16 }}><PrizesCard prizes={d.prizes.prizes} totalIqd={d.prizes.totalIqd} /></View>}
 
             <View style={{ padding: 16, paddingBottom: 0 }}><Tabs items={TABS} value={tab} onChange={setTab} /></View>
@@ -183,6 +182,7 @@ export function TournamentScreen({ slug }: { slug: string }) {
           </>
         )}
       </ScrollPage>
+      <SponsorBubble banners={d?.banners} safeBottom />
     </View>
   );
 }

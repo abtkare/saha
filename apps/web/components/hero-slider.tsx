@@ -1,7 +1,7 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RESULT_STATUS_LABELS } from '@saha/shared';
-import type { Hero, HeroSlide, MatchItem } from '@/lib/api';
+import type { Banner, Hero, HeroSlide, MatchItem } from '@/lib/api';
 import { deviceId } from '@/lib/client';
 import { kickoffTime, scoreText } from '@/lib/format';
 import { Crest } from './cards';
@@ -11,6 +11,7 @@ const AUTO_MS = 6000;
 
 /** تسجيل ظهور/نقرة — الخادم يحسب مرة واحدة لكل جهاز في اليوم، والنقرة بعد ظهور فقط */
 function track(id: number, type: 'impression' | 'click') {
+  if (id < 0) return; // شرائح الراعي الدائم و«مباراة اليوم» البديلة ليست في جدول الشرائح
   try {
     void fetch(`/api/v1/hero/${id}/events`, {
       method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },
@@ -72,6 +73,36 @@ function SponsorSlide({ s }: { s: HeroSlide }) {
   );
 }
 
+/** شريحة الراعي الدائم: الصورة كاملة (16:9) على خلفية ليلية وشارة «الراعي الماسي» */
+function BannerSlide({ s }: { s: HeroSlide }) {
+  return (
+    <>
+      {s.imageUrl && <img src={s.imageUrl} alt={s.titleAr} className="slide-bg" />}
+      <span className="hs-banner-chip">{s.subtitleAr ?? 'راعٍ دائم'}</span>
+    </>
+  );
+}
+
+/**
+ * الراعي الدائم (الجلسة 23) شريحةً ثابتة في السلايدر — دائماً موجودة مع شرائح الرعاة:
+ * توضع قبل أول شريحة راعٍ، أو بعد الشريحة الأولى إن لم توجد شرائح رعاة. معرّفها سالب (لا تُقاس في جدول الشرائح).
+ */
+export function withBannerSlides(slides: HeroSlide[], banners: Banner[] | null | undefined): HeroSlide[] {
+  if (!banners?.length) return slides;
+  const extra: HeroSlide[] = banners.map((b) => ({
+    id: -1000 - b.id, type: 'sponsor', titleAr: b.labelAr, subtitleAr: diamondLabel(b.labelAr),
+    imageUrl: b.imageUrl, linkUrl: b.linkUrl, sponsored: true,
+    sponsor: b.sponsor ? { id: b.sponsor.id, nameAr: b.sponsor.nameAr, logoUrl: null, website: null } : null,
+    tournament: null, match: null,
+  }));
+  const at = slides.findIndex((s) => s.sponsored || s.type === 'sponsor');
+  const pos = at >= 0 ? at : Math.min(1, slides.length);
+  return [...slides.slice(0, pos), ...extra, ...slides.slice(pos)];
+}
+/** «الراعي الماسي — جمعية…» ← «الراعي الماسي» */
+const diamondLabel = (label: string) => (label.includes('—') ? label.split('—')[0].trim() : 'راعٍ دائم');
+const isBanner = (s: HeroSlide) => s.id <= -1000;
+
 function slideHref(s: HeroSlide): string | null {
   if (s.linkUrl) return s.linkUrl;
   if (s.type === 'match' && s.match) return `/matches/${s.match.id}`;
@@ -85,8 +116,13 @@ function slideHref(s: HeroSlide): string | null {
  * شريحة المباراة بتصميم .card.live نفسه، والشرائح الأخرى 16:9 بتدرّج داكن وشارة «برعاية» ذهبية.
  * يتحدث كل refreshSeconds، ويقيس الظهور والنقر. إن لم توجد شرائح تبقى بطاقة «مباراة اليوم» كما في التصميم.
  */
-export function HeroSlider({ initialHero, fallback }: { initialHero: Hero | null; fallback: { match: MatchItem; label: string } | null }) {
-  const [slides, setSlides] = useState<HeroSlide[]>(initialHero?.slides ?? []);
+export function HeroSlider({ initialHero, fallback, banners }: { initialHero: Hero | null; fallback: { match: MatchItem; label: string } | null; banners?: Banner[] | null }) {
+  const [heroSlides, setSlides] = useState<HeroSlide[]>(initialHero?.slides ?? []);
+  // بلا شرائح من اللوحة: «مباراة اليوم» البديلة ثم الراعي الدائم
+  const slides = useMemo(
+    () => withBannerSlides(heroSlides.length || !fallback || !banners?.length ? heroSlides : [fallbackSlide(fallback.match)], banners),
+    [heroSlides, fallback, banners],
+  );
   const [i, setI] = useState(0);
   const [paused, setPaused] = useState(false);
   const seen = useRef(new Set<number>());
@@ -153,11 +189,11 @@ export function HeroSlider({ initialHero, fallback }: { initialHero: Hero | null
         {slides.map((s, k) => {
           const href = slideHref(s);
           const external = !!href && /^https:/.test(href);
-          const kind = s.type === 'match' && s.match ? 'match' : s.type === 'sponsor' && !s.imageUrl ? 'sponsor' : 'image';
+          const kind = isBanner(s) ? 'banner' : s.type === 'match' && s.match ? 'match' : s.type === 'sponsor' && !s.imageUrl ? 'sponsor' : 'image';
           const cls = `hs-card t-${kind}${k === cur ? ' on' : ''}`;
           const round = (s.match as { round?: number | null } | null)?.round;
           const roundLabel = round ? `مباراة اليوم · الجولة ${round}` : 'مباراة اليوم';
-          const body = kind === 'match' ? <MatchSlide m={s.match!} label={roundLabel} /> : kind === 'sponsor' ? <SponsorSlide s={s} /> : <ImageSlide s={s} />;
+          const body = kind === 'banner' ? <BannerSlide s={s} /> : kind === 'match' ? <MatchSlide m={s.match!} label={s.id === -1 && fallback ? fallback.label : roundLabel} /> : kind === 'sponsor' ? <SponsorSlide s={s} /> : <ImageSlide s={s} />;
           const label = `${k + 1} من ${n}`;
           return href ? (
             <a key={s.id} href={href} className={cls} aria-hidden={k !== cur} tabIndex={k === cur ? 0 : -1} aria-label={`${s.titleAr} — ${label}`}
@@ -176,4 +212,13 @@ export function HeroSlider({ initialHero, fallback }: { initialHero: Hero | null
       )}
     </div>
   );
+}
+
+/** «مباراة اليوم» البديلة كشريحة (حين لا توجد شرائح من اللوحة ويوجد راعٍ دائم) */
+function fallbackSlide(m: MatchItem): HeroSlide {
+  return {
+    id: -1, type: 'match', titleAr: `${m.homeTeam.nameAr} × ${m.awayTeam.nameAr}`, subtitleAr: null, imageUrl: null, linkUrl: `/matches/${m.id}`,
+    sponsored: false, sponsor: null, tournament: null,
+    match: { ...m, homePens: m.homePens ?? null, awayPens: m.awayPens ?? null, liveTextAt: null, tournament: { id: m.tournament?.id ?? 0, nameAr: m.tournament?.nameAr ?? '', slug: m.tournament?.slug ?? '' } },
+  };
 }

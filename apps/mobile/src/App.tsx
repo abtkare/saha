@@ -11,6 +11,7 @@ import { setTokens } from './api';
 import { AuthProvider, useAuth } from './auth';
 import { Boundary } from './components/boundary';
 import { TabBar } from './components/layout';
+import { DropNotes } from './components/drop-notes';
 import { Splash } from './components/splash';
 import { CI_MODE, WEB_URL } from './config';
 import { linkPath, NavProvider, StackCard, useNav, type Route, type TabName } from './nav';
@@ -116,6 +117,7 @@ function Shell({ onTheme }: { onTheme: (t: 'light' | 'dark' | null) => void }) {
       <NavProvider render={render}>
         <Links onTheme={onTheme} />
         <TabBar />
+        {!splash && <DropNotes />}
       </NavProvider>
       {splash && <Splash onDone={() => setSplash(false)} />}
     </View>

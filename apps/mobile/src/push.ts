@@ -19,7 +19,8 @@ export function setupNotifications() {
   handlerSet = true;
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
+      // والتطبيق مفتوح: لا شريط النظام — يظهر بدلاً منه الإشعار المنسدل داخل التطبيق (components/drop-notes.tsx) دون تكرار
+      handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }),
     });
     if (Platform.OS === 'android') {
       void Notifications.setNotificationChannelAsync('default', { name: 'إشعارات ساحة', importance: Notifications.AndroidImportance.HIGH, lightColor: '#0B6E4F' });
@@ -93,4 +94,17 @@ export function onNotificationOpen(cb: (path: string, notificationId: number | n
 
 export async function setBadge(n: number) {
   try { await Notifications.setBadgeCountAsync(n); } catch { /* لا شيء */ }
+}
+
+/** إشعار وصل والتطبيق مفتوح (الجلسة 23) — للإشعار المنسدل داخل التطبيق */
+export function onForegroundNotification(cb: (n: { title: string; body: string; data: Record<string, unknown> | null }) => void): () => void {
+  try {
+    const sub = Notifications.addNotificationReceivedListener((n) => {
+      const c = n.request.content;
+      cb({ title: c.title ?? 'ساحة', body: c.body ?? '', data: (c.data as Record<string, unknown> | undefined) ?? null });
+    });
+    return () => sub.remove();
+  } catch {
+    return () => undefined;
+  }
 }

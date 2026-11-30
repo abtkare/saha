@@ -26,10 +26,13 @@ export interface TeamRef { id: number; nameAr: string; logoUrl?: string | null; 
 export interface MatchItem {
   id: number;
   round: number | null;
+  stage?: string;
   kickoffAt: string | null;
   venue: string | null;
   homeScore: number | null;
   awayScore: number | null;
+  homePens?: number | null;
+  awayPens?: number | null;
   resultStatus: ResultStatus;
   liveText?: string | null;
   tournament?: { id: number; nameAr: string; slug: string; kind: TournamentKind };

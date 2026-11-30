@@ -210,6 +210,25 @@ describe('الإرسال', () => {
     expect(list.body.items.some((n: any) => n.titleAr === 'إشعار قديم')).toBe(true);
   });
 
+  it('الإشعارات المنسدلة (الجلسة 23): after يعيد الأحدث فقط ولصاحبها فقط', async () => {
+    const base = await api('GET', '/me/notifications?after=0&limit=1', undefined, a.token);
+    const last = base.body.items[0]?.id ?? 0;
+    const none = await api('GET', `/me/notifications?after=${last}`, undefined, a.token);
+    expect(none.status).toBe(200);
+    expect(none.body.items).toEqual([]);
+    // أقدم من 30 دقيقة حتى لا تُرسل للهواتف فتتداخل مع اختبارات الإرسال التالية؛ الترتيب بالرقم لا بالوقت
+    const id1 = await notifyDb(a.id, 'منسدل 1', {}, '2 hours');
+    const id2 = await notifyDb(a.id, 'منسدل 2', {}, '3 hours');
+    await notifyDb(b.id, 'ليس لـ أ', {}, '2 hours');
+    const r = await api('GET', `/me/notifications?after=${last}`, undefined, a.token);
+    expect(r.body.items.map((n: any) => n.id)).toEqual([id2, id1]);
+    expect(r.body.unread).toBeGreaterThanOrEqual(2);
+    expect((await api('GET', `/me/notifications?after=${id1}`, undefined, a.token)).body.items.map((n: any) => n.titleAr)).toEqual(['منسدل 2']);
+    const bad = await api('GET', '/me/notifications?after=abc', undefined, a.token);
+    expect(bad.status).toBe(400);
+    expect(bad.body.code).toBe('INVALID_AFTER');
+  });
+
   it('الجهاز ينتقل لمن سجّل الدخول عليه أخيراً', async () => {
     expect((await api('POST', '/me/push-tokens', { token: tok('Good'), platform: 'ios' }, b.token)).status).toBe(200);
     const before = sentTo(tok('Good')).length;

@@ -28,10 +28,15 @@ export class NotificationsService {
     return r.count;
   }
 
-  async list(userId: number, unreadOnly: boolean, limit: number) {
-    const where: Prisma.NotificationWhereInput = { userId, ...(unreadOnly ? { readAt: null } : {}) };
+  /**
+   * after (الجلسة 23): الإشعارات الأحدث من رقم معيّن فقط — تستخدمه الإشعارات المنسدلة في الموقع والتطبيق
+   * للسؤال كل بضع ثوانٍ «هل وصل جديد؟» باستعلام صغير على الفهرس (user_id, created_at).
+   */
+  async list(userId: number, unreadOnly: boolean, limit: number, after?: number) {
+    const where: Prisma.NotificationWhereInput = { userId, ...(unreadOnly ? { readAt: null } : {}), ...(after !== undefined ? { id: { gt: after } } : {}) };
     const [items, unread] = await Promise.all([
-      this.prisma.notification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit, select: { id: true, titleAr: true, bodyAr: true, data: true, readAt: true, createdAt: true } }),
+      // مع after: بالرقم (الأحدث كتابةً أولاً)، فأول عنصر في ?after=0&limit=1 هو أكبر رقم = نقطة البداية
+      this.prisma.notification.findMany({ where, orderBy: after !== undefined ? [{ id: 'desc' }] : [{ createdAt: 'desc' }, { id: 'desc' }], take: limit, select: { id: true, titleAr: true, bodyAr: true, data: true, readAt: true, createdAt: true } }),
       this.prisma.notification.count({ where: { userId, readAt: null } }),
     ]);
     return { unread, items };
@@ -69,11 +74,16 @@ export class NotificationsService {
 export class NotificationsController {
   constructor(private readonly svc: NotificationsService) {}
 
-  /** GET /me/notifications?unread=true&limit=30 */
+  /** GET /me/notifications?unread=true&limit=30&after=120 */
   @Get()
-  list(@Req() req: AuthedRequest, @Query('unread') unread?: string, @Query('limit') limit?: string) {
+  list(@Req() req: AuthedRequest, @Query('unread') unread?: string, @Query('limit') limit?: string, @Query('after') after?: string) {
     const n = Math.min(Math.max(Number(limit) || 30, 1), 100);
-    return this.svc.list(req.auth.userId, unread === 'true', n);
+    let a: number | undefined;
+    if (after !== undefined && after !== '') {
+      a = Number(after);
+      if (!Number.isInteger(a) || a < 0) throw new AppError(400, 'INVALID_AFTER', 'قيمة after يجب أن تكون رقماً صحيحاً.');
+    }
+    return this.svc.list(req.auth.userId, unread === 'true', n, a);
   }
 
   /** POST /me/notifications/test — إشعار تجريبي لي (للتحقق من وصول إشعارات الهاتف) */

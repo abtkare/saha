@@ -479,3 +479,47 @@ export function reportsFor(grants: readonly RoleGrant[], mfa = false): ReportKin
 export function reportsForPermissions(perms: readonly string[]): ReportKind[] {
   return REPORT_KINDS.filter((k) => REPORT_DEFS[k].permissions.some((p) => perms.includes(p)));
 }
+
+/* ───── بطاقات المباريات (الجلسة 23) ───── */
+
+export type MatchSide = 'home' | 'away' | 'draw';
+
+/** الفائز من النتيجة (وركلات الترجيح عند التعادل). null قبل إدخال النتيجة */
+export function matchWinner(m: { homeScore: number | null; awayScore: number | null; homePens?: number | null; awayPens?: number | null }): MatchSide | null {
+  if (m.homeScore === null || m.awayScore === null) return null;
+  if (m.homeScore !== m.awayScore) return m.homeScore > m.awayScore ? 'home' : 'away';
+  if (m.homePens != null && m.awayPens != null && m.homePens !== m.awayPens) return m.homePens > m.awayPens ? 'home' : 'away';
+  return 'draw';
+}
+
+/**
+ * العدّ التنازلي لبطاقة المباراة المجدولة: «بعد 45 دقيقة»، «بعد 3 س 20 د»، «بعد يومين».
+ * soon = خلال ساعة، started = حلّ موعدها ولم تُدخل نتيجتها بعد. null إن لم يُحدَّد الموعد.
+ */
+export function kickoffCountdown(iso: string | null | undefined, now = Date.now()): { label: string; soon: boolean; started: boolean } | null {
+  if (!iso) return null;
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return null;
+  const mins = Math.ceil((t - now) / 60_000);
+  if (mins <= 0) return { label: 'حان موعدها', soon: true, started: true };
+  if (mins < 60) return { label: mins === 1 ? 'بعد دقيقة' : mins === 2 ? 'بعد دقيقتين' : `بعد ${mins} ${mins <= 10 ? 'دقائق' : 'دقيقة'}`, soon: true, started: false };
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) { const m = mins % 60; return { label: m ? `بعد ${hours} س ${m} د` : hours === 1 ? 'بعد ساعة' : hours === 2 ? 'بعد ساعتين' : `بعد ${hours} ${hours <= 10 ? 'ساعات' : 'ساعة'}`, soon: false, started: false }; }
+  const days = Math.round(hours / 24);
+  return { label: days === 1 ? 'بعد يوم' : days === 2 ? 'بعد يومين' : `بعد ${days} ${days <= 10 ? 'أيام' : 'يوماً'}`, soon: false, started: false };
+}
+
+/** «اليوم» / «غداً» / «أمس» بتوقيت بغداد، وإلا null (يُعرض التاريخ) */
+export function matchDayWord(iso: string | null | undefined, now = Date.now()): 'اليوم' | 'غداً' | 'أمس' | null {
+  if (!iso) return null;
+  const day = (t: number) => Math.floor((t + 3 * 3600_000) / 86400_000); // بغداد UTC+3 بلا توقيت صيفي
+  const d = day(new Date(iso).getTime()) - day(now);
+  return d === 0 ? 'اليوم' : d === 1 ? 'غداً' : d === -1 ? 'أمس' : null;
+}
+
+/** وسم الدور في بطاقة المباراة: «ربع النهائي» لأدوار خروج المغلوب، وإلا «الجولة 3» */
+export function matchRoundLabel(m: { stage?: string | null; round?: number | null }): string | null {
+  if (m.stage && !['league', 'group'].includes(m.stage) && STAGE_LABELS[m.stage]) return STAGE_LABELS[m.stage];
+  if (m.round) return `${m.stage === 'group' ? 'المجموعات · ' : ''}الجولة ${m.round}`;
+  return m.stage ? STAGE_LABELS[m.stage] ?? null : null;
+}

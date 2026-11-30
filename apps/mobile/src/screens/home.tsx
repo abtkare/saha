@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { api } from '../api';
-import { FeaturedFallback, HeroSlider, SponsorBanners, MatchCard, NewsRow, StandingsTable, TourCard } from '../components/cards';
+import { FeaturedFallback, HeroSlider, SponsorBubble, MatchCard, NewsRow, StandingsTable, TourCard } from '../components/cards';
 import { BrandHeader } from '../components/layout';
 import { Empty, ErrorBox, Loading, ScrollPage, Section, Tabs } from '../components/ui';
 import { baghdadDate } from '../format';
@@ -54,10 +54,10 @@ export function HomeScreen() {
         ) : d ? (
           <>
             <View style={{ paddingHorizontal: 16, paddingTop: 8 }}>
-              {heroData && heroData.slides.length ? <HeroSlider hero={heroData} onRefresh={() => void hero.reload()} /> : featured ? <FeaturedFallback m={featured} /> : null}
+              {(heroData && heroData.slides.length) || banners.data?.length
+                ? <HeroSlider hero={heroData} banners={banners.data} fallback={featured} onRefresh={() => void hero.reload()} />
+                : featured ? <FeaturedFallback m={featured} /> : null}
             </View>
-
-            {!!banners.data?.length && <View style={{ paddingHorizontal: 16, paddingTop: 16 }}><SponsorBanners banners={banners.data} /></View>}
 
             <Section title={title} action="البطولات" onAction={() => goTab('tournaments')}>
               <Tabs items={DAY_TABS} value={day} onChange={setDay} />
@@ -89,6 +89,7 @@ export function HomeScreen() {
         ) : null}
       </ScrollPage>
       {!!draws.data?.length && <DrawFab live={draws.data.some((x) => x.status === 'open')} />}
+      <SponsorBubble banners={banners.data} />
     </View>
   );
 }
