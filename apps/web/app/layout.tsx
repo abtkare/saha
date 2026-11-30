@@ -5,11 +5,13 @@ import { Splash } from '@/components/splash';
 import { THEME_SCRIPT } from '@/components/theme-toggle';
 import { Icon } from '@/components/icons';
 import { TabNav } from '@/components/tab-bar';
+import { LiveNotes } from '@/components/live-notes';
 import './saha.css';
 import './saha-pages.css';
 import './saha-draw.css';
 import './saha-app.css';
 import './saha-reports.css';
+import './saha-live.css';
 
 export const metadata: Metadata = {
   title: { default: `${brand.name} — ${brand.tagline}`, template: `%s · ${brand.name}` },
@@ -46,7 +48,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <TabNav variant="top" />
             <div className="top-act">
               <a href="/search" className="icon-btn" aria-label="بحث"><Icon name="search" size={20} /></a>
-              <a href="/notifications" className="icon-btn" aria-label="الإشعارات"><Icon name="bell" size={20} /></a>
+              <LiveNotes />
             </div>
           </div>
         </header>

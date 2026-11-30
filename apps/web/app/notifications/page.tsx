@@ -4,18 +4,8 @@ import { LoginCard, useSessionState } from '@/components/auth';
 import { Empty, SubBar } from '@/components/app-ui';
 import { api } from '@/lib/client';
 import { relativeTime } from '@/lib/format';
-
-interface Note { id: number; titleAr: string; bodyAr: string; data: Record<string, unknown> | null; readAt: string | null; createdAt: string }
-
-/** رابط داخلي من بيانات الإشعار (path أو مباراة/بطولة/فريق) */
-function pathOf(d: Note['data']): string | null {
-  if (!d) return null;
-  if (typeof d.path === 'string' && d.path.startsWith('/')) return d.path;
-  if (typeof d.matchId === 'number') return `/matches/${d.matchId}`;
-  if (typeof d.teamId === 'number') return `/teams/${d.teamId}`;
-  if (typeof d.tournamentSlug === 'string') return `/tournaments/${d.tournamentSlug}`;
-  return null;
-}
+import { pathOf, type Note } from '@/lib/notes';
+import { NOTES_EVENT } from '@/components/live-notes';
 
 /** الإشعارات — نفس شاشة الإشعارات في التطبيق */
 export default function NotificationsPage() {
@@ -24,6 +14,12 @@ export default function NotificationsPage() {
   const [error, setError] = useState('');
   const load = useCallback(() => api<{ unread: number; items: Note[] }>('/me/notifications?limit=50').then(setList).catch((e) => setError((e as Error).message)), []);
   useEffect(() => { if (s.me) void load(); }, [s.me, load]);
+  // إشعار جديد وصل (الإشعارات المنسدلة) ← أعد تحميل القائمة
+  useEffect(() => {
+    const on = () => { if (s.me) void load(); };
+    window.addEventListener(NOTES_EVENT, on);
+    return () => window.removeEventListener(NOTES_EVENT, on);
+  }, [s.me, load]);
 
   const open = async (n: Note) => {
     if (!n.readAt) await api(`/me/notifications/${n.id}/read`, { method: 'POST' }).catch(() => undefined);

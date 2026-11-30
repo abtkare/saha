@@ -14,7 +14,7 @@ export function baghdadToday(now = new Date()): string {
 
 const MATCH_SELECT = {
   id: true, stage: true, round: true, kickoffAt: true, venue: true,
-  homeScore: true, awayScore: true, resultStatus: true, liveText: true, liveTextAt: true,
+  homeScore: true, awayScore: true, homePens: true, awayPens: true, resultStatus: true, liveText: true, liveTextAt: true,
   tournament: { select: { id: true, nameAr: true, slug: true, kind: true } },
   homeTeam: { select: { id: true, nameAr: true, logoUrl: true } },
   awayTeam: { select: { id: true, nameAr: true, logoUrl: true } },
@@ -44,7 +44,7 @@ export class MatchesService {
     const m = await this.prisma.match.findFirst({
       where: { id: Number(id), tournament: { status: { not: 'draft' } } },
       select: {
-        ...MATCH_SELECT, homePens: true, awayPens: true,
+        ...MATCH_SELECT,
         homeConfirmed: true, awayConfirmed: true, resultEnteredAt: true, finalizedAt: true, sheetMediaId: true,
         tournament: { select: { id: true, nameAr: true, slug: true, kind: true, disputeWindowHrs: true } },
         disputes: { orderBy: { id: 'asc' }, select: { id: true, status: true, decision: true, teamId: true, createdAt: true, decidedAt: true } },

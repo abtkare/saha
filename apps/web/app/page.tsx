@@ -4,12 +4,12 @@ import { NewsCard, StandingsTable, TourCard } from '@/components/cards';
 import { Empty, Section } from '@/components/app-ui';
 import { HeroSlider } from '@/components/hero-slider';
 import { MatchTabs } from '@/components/match-tabs';
-import { SponsorBanners } from '@/components/sponsor-banners';
+import { SponsorBubble } from '@/components/sponsor-banners';
 import { DrawFab } from '@/components/draw/fab';
 
 export const dynamic = 'force-dynamic';
 
-/** الرئيسية — نفس شاشة «الرئيسية» في التطبيق: الهيرو سلايدر، الراعي الدائم، المباريات (أمس/اليوم/غداً)، البطولات الجارية، الترتيب، آخر الأخبار */
+/** الرئيسية — نفس شاشة «الرئيسية» في التطبيق: الهيرو سلايدر (والراعي الدائم شريحة فيه + فقاعة 3 ثوانٍ)، المباريات (أمس/اليوم/غداً)، البطولات الجارية، الترتيب، آخر الأخبار */
 export default async function Home() {
   const [yesterday, today, tomorrow, tournaments, news, hero, banners, draws] = await Promise.all([
     apiGet<MatchItem[]>(`/matches?date=${baghdadDate(-1)}`),
@@ -34,10 +34,8 @@ export default async function Home() {
   return (
     <>
       <div className="wrap home-hero">
-        <HeroSlider initialHero={hero} fallback={featured} />
+        <HeroSlider initialHero={hero} fallback={featured} banners={banners?.banners} />
       </div>
-
-      <SponsorBanners banners={banners?.banners} />
 
       <MatchTabs days={days} failed={today === null} />
 
@@ -58,6 +56,7 @@ export default async function Home() {
       </Section>
 
       <DrawFab draws={draws?.draws ?? []} />
+      <SponsorBubble banners={banners?.banners} />
     </>
   );
 }

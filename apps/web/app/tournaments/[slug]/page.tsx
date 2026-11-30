@@ -11,7 +11,7 @@ import { Bracket, Champion, RoadTables, StarsBlock } from '@/components/road';
 import { Empty, Section, SubHero } from '@/components/app-ui';
 import { Icon } from '@/components/icons';
 import { PanelTabs } from '@/components/panel-tabs';
-import { SponsorBanners } from '@/components/sponsor-banners';
+import { SponsorBubble } from '@/components/sponsor-banners';
 import { PrizesBlock } from '@/components/prizes';
 
 export const dynamic = 'force-dynamic';
@@ -135,7 +135,7 @@ export default async function TournamentPage({ params }: Props) {
         {open && <a href={`/sponsor/request?tournamentId=${t.id}`} className="btn btn-light small"><Icon name="trophy" size={18} />ارعَ هذه البطولة</a>}
       </SubHero>
 
-      <SponsorBanners banners={banners?.banners} />
+      <SponsorBubble banners={banners?.banners} />
 
       {prizes && prizes.prizes.length > 0 && (
         <div className="wrap" id="prizes" style={{ paddingTop: 16 }}>
