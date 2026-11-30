@@ -43,7 +43,7 @@ export function DropNotes() {
     busy.current = true;
     try {
       if (last.current === null) {
-        const r = await api<{ items: Note[] }>('/me/notifications?limit=1');
+        const r = await api<{ items: Note[] }>('/me/notifications?after=0&limit=1');
         last.current = r.items[0]?.id ?? 0;
         return;
       }

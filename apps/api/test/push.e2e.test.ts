@@ -211,7 +211,7 @@ describe('الإرسال', () => {
   });
 
   it('الإشعارات المنسدلة (الجلسة 23): after يعيد الأحدث فقط ولصاحبها فقط', async () => {
-    const base = await api('GET', '/me/notifications?limit=1', undefined, a.token);
+    const base = await api('GET', '/me/notifications?after=0&limit=1', undefined, a.token);
     const last = base.body.items[0]?.id ?? 0;
     const none = await api('GET', `/me/notifications?after=${last}`, undefined, a.token);
     expect(none.status).toBe(200);

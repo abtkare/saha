@@ -35,7 +35,8 @@ export class NotificationsService {
   async list(userId: number, unreadOnly: boolean, limit: number, after?: number) {
     const where: Prisma.NotificationWhereInput = { userId, ...(unreadOnly ? { readAt: null } : {}), ...(after !== undefined ? { id: { gt: after } } : {}) };
     const [items, unread] = await Promise.all([
-      this.prisma.notification.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit, select: { id: true, titleAr: true, bodyAr: true, data: true, readAt: true, createdAt: true } }),
+      // مع after: بالرقم (الأحدث كتابةً أولاً)، فأول عنصر في ?after=0&limit=1 هو أكبر رقم = نقطة البداية
+      this.prisma.notification.findMany({ where, orderBy: after !== undefined ? [{ id: 'desc' }] : [{ createdAt: 'desc' }, { id: 'desc' }], take: limit, select: { id: true, titleAr: true, bodyAr: true, data: true, readAt: true, createdAt: true } }),
       this.prisma.notification.count({ where: { userId, readAt: null } }),
     ]);
     return { unread, items };

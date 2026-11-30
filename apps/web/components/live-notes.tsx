@@ -66,7 +66,7 @@ export function LiveNotes() {
       if (last.current === null) {
         // أول سؤال: نقطة البداية. ما وصل أثناء الغياب (بعد آخر رقم محفوظ) يظهر إن كان خلال آخر 10 دقائق
         const saved = readLast();
-        const r = await api<{ unread: number; items: Note[] }>(saved ? `/me/notifications?after=${saved}&limit=5` : '/me/notifications?limit=1');
+        const r = await api<{ unread: number; items: Note[] }>(saved ? `/me/notifications?after=${saved}&limit=5` : '/me/notifications?after=0&limit=1');
         setSigned(true);
         setUnread(r.unread);
         const top = r.items[0]?.id ?? saved ?? 0;
