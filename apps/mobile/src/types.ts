@@ -101,6 +101,8 @@ export interface Me {
   guardianId: number | null; mfa: boolean; totpEnabled: boolean;
   roles: { role: string; label: string; tournamentId?: number | null; teamId?: number | null; sponsorId?: number | null }[];
   permissions: string[];
+  /** فئة المشاهد لفقاعة الراعي الدائم (الجلسة 24) */
+  bubbleAudience?: 'fan' | 'player' | 'team_manager' | 'official' | 'staff';
 }
 
 export interface Notification { id: number; titleAr: string; bodyAr: string; data: Record<string, unknown> | null; readAt: string | null; createdAt: string }

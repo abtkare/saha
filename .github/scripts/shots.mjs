@@ -45,7 +45,7 @@ let seq = 0; const pending = new Map();
 sock.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } });
 const send = (method, params = {}, sessionId) => new Promise((res, rej) => { const id = ++seq; pending.set(id, (m) => (m.error ? rej(new Error(`${method}: ${m.error.message}`)) : res(m.result))); sock.send(JSON.stringify({ id, method, params, sessionId })); });
 
-async function shot(name, path, [w, h], { theme = 'light', tokens = null, wait = 2500, print = false } = {}) {
+async function shot(name, path, [w, h], { theme = 'light', tokens = null, wait = 2500, print = false, bubble = false } = {}) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   const s = (m, p) => send(m, p, sessionId);
@@ -53,13 +53,16 @@ async function shot(name, path, [w, h], { theme = 'light', tokens = null, wait =
   await s('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
   // نفس الأصل أولاً لكتابة التخزين (الوضع، تخطي شاشة البداية، رموز الدخول)
   await s('Page.navigate', { url: `${BASE}/robots.txt` }); await sleep(400);
-  const store = `localStorage.setItem('saha_theme','${theme}');sessionStorage.setItem('saha_splash','1');` +
+  // فقاعة الراعي (الجلسة 24) لا تغطي اللقطات العادية: حدّ اليوم مستنفد، إلا في لقطة الفقاعة نفسها
+  const quiet = bubble ? `localStorage.removeItem('saha_bubble_state');`
+    : `localStorage.setItem('saha_bubble_state',JSON.stringify({day:new Date(Date.now()+108e5).toISOString().slice(0,10),count:99,last:Date.now(),seen:{},sessionAt:Date.now(),sessionCount:9,activeAt:Date.now(),dismissStreak:0,quietUntil:0}));`;
+  const store = quiet + `localStorage.setItem('saha_theme','${theme}');sessionStorage.setItem('saha_splash','1');` +
     (tokens ? `localStorage.setItem('saha_auth',${JSON.stringify(JSON.stringify({ accessToken: tokens.accessToken, refreshToken: tokens.refreshToken }))});` : `localStorage.removeItem('saha_auth');`);
   await s('Runtime.evaluate', { expression: store });
   await s('Page.navigate', { url: `${BASE}${path}` }); await sleep(wait);
   if (print) { await s('Emulation.setEmulatedMedia', { media: 'print' }); await sleep(400); }
   const { result } = await s('Runtime.evaluate', { expression: 'Math.min(document.documentElement.scrollHeight, 9000)', returnByValue: true });
-  const full = Math.max(h, result.value);
+  const full = bubble ? h : Math.max(h, result.value);
   await s('Emulation.setDeviceMetricsOverride', { width: w, height: full, deviceScaleFactor: 1, mobile: w < 600 }); await sleep(400);
   const { data } = await s('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width: w, height: full, scale: 1 } });
   writeFileSync(`${OUT}/${name}.png`, Buffer.from(data, 'base64'));
@@ -84,6 +87,9 @@ try {
     await shot('44-web-news-mobile', '/news', M);
     await shot('45-web-account-mobile', '/account', M);
     await shot('46-web-my-mobile', '/my', M);
+    // الجلسة 24: فقاعة الراعي في منتصف الشاشة (تظهر بعد ثانيتين من الاستقرار وتبقى 5 ثوانٍ)
+    await shot('54-web-bubble-mobile', '/', M, { bubble: true, wait: 4200 });
+    await shot('55-web-bubble-dark', '/tournaments/baghdad-sahat-2026', D, { bubble: true, wait: 4200, theme: 'dark' });
     await shot('5-web-home-dark', '/', D, { theme: 'dark' });
     await shot('6-web-home-dark-mobile', '/', M, { theme: 'dark' });
     await shot('7-web-tournaments', '/tournaments', D);

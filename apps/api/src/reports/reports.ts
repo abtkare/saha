@@ -758,6 +758,30 @@ export class ReportsService {
         empty: 'لا بيانات.',
       });
     }
+    // الراعي الدائم (الجلسة 24): الفقاعة وشريحته الثابتة — منفصلة عن أرقام الشرائح أعلاه
+    const permanent = await this.prisma.$queryRaw<{ id: number; label: string; sponsor: string | null; bv: bigint; reach: bigint; bc: bigint; bd: bigint; sv: bigint; sc: bigint }[]>`
+      SELECT b.id, b.label_ar AS label, sp.name_ar AS sponsor,
+             count(*) FILTER (WHERE e.placement = 'bubble' AND e.type = 'impression') AS bv,
+             count(DISTINCT e.device_id) FILTER (WHERE e.placement = 'bubble' AND e.type = 'impression') AS reach,
+             count(*) FILTER (WHERE e.placement = 'bubble' AND e.type = 'click') AS bc,
+             count(*) FILTER (WHERE e.placement = 'bubble' AND e.type = 'dismiss') AS bd,
+             count(*) FILTER (WHERE e.placement = 'slide' AND e.type = 'impression') AS sv,
+             count(*) FILTER (WHERE e.placement = 'slide' AND e.type = 'click') AS sc
+      FROM banner_events e JOIN sponsor_banners b ON b.id = e.banner_id LEFT JOIN sponsors sp ON sp.id = b.sponsor_id
+      WHERE e.day BETWEEN ${p.from}::date AND ${p.to}::date
+        AND (${sponsorId}::int IS NULL OR b.sponsor_id = ${sponsorId}::int)
+        AND (${allowed === null}::boolean OR b.sponsor_id = ANY(${allowed ?? []}::int[]))
+      GROUP BY 1, 2, 3 ORDER BY 4 DESC`;
+    if (permanent.length) {
+      const bv = permanent.reduce((a, r) => a + n(r.bv), 0), bc = permanent.reduce((a, r) => a + n(r.bc), 0);
+      insights.push(`الراعي الدائم: الفقاعة ظهرت ${iqd.format(bv)} مرة بنسبة نقر ${ctr(bv, bc)}%.`);
+    }
+    sections.push({
+      type: 'table', id: 'permanent', title: 'الراعي الدائم — الفقاعة والشريحة الثابتة',
+      columns: [{ key: 'label', label: 'اللوحة' }, ...(sponsorId === null ? [{ key: 'sponsor', label: 'الراعي' }] : []), { key: 'bv', label: 'ظهور الفقاعة', num: true }, { key: 'reach', label: 'أجهزة', num: true }, { key: 'bc', label: 'نقرات الفقاعة', num: true }, { key: 'bctr', label: 'نسبة النقر', num: true, unit: '%' }, { key: 'bd', label: 'أُغلقت بـ ✕', num: true }, { key: 'sv', label: 'ظهور الشريحة', num: true }, { key: 'sc', label: 'نقرات الشريحة', num: true }],
+      rows: permanent.map((r) => ({ label: r.label, sponsor: r.sponsor ?? '—', bv: n(r.bv), reach: n(r.reach), bc: n(r.bc), bctr: ctr(n(r.bv), n(r.bc)), bd: n(r.bd), sv: n(r.sv), sc: n(r.sc) })),
+      empty: 'لا ظهور للراعي الدائم في الفترة.',
+    });
     sections.push({
       type: 'table', id: 'requests', title: 'طلبات رعاية الأحداث في الفترة',
       columns: [{ key: 'when', label: 'التاريخ' }, { key: 'org', label: 'الجهة' }, { key: 'title', label: 'الشريحة' }, { key: 'event', label: 'الحدث' }, { key: 'days', label: 'الأيام', num: true }, { key: 'status', label: 'الحالة' }],

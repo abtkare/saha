@@ -15,7 +15,8 @@ import { dateTime, isKnockout, kickoffTime, scoreText } from '../format';
 import { errMsg, useLoad } from '../hooks';
 import { useNav } from '../nav';
 import { radius, row, start, T, useTheme } from '../theme';
-import type { MatchDetail, MyMatch, TeamDetail } from '../types';
+import type { Banner, MatchDetail, MyMatch, TeamDetail } from '../types';
+import { SponsorBubble } from '../components/sponsor-bubble';
 
 const STATUS_HELP: Record<ResultStatus, string> = {
   scheduled: 'لم تُدخل النتيجة بعد.',
@@ -38,6 +39,7 @@ export function MatchScreen({ id }: { id: number }) {
   }, [id, me?.id]);
   const d = page.data;
   const m = d?.m;
+  const banners = useLoad(() => api<{ banners: Banner[] }>('/home/banners').then((r) => r.banners).catch(() => null), []);
 
   const myTeamIds = new Set(teams.map((t) => t.id));
   const side = m ? (myTeamIds.has(m.homeTeam.id) ? 'home' : myTeamIds.has(m.awayTeam.id) ? 'away' : null) : null;
@@ -111,6 +113,8 @@ export function MatchScreen({ id }: { id: number }) {
           </>
         )}
       </ScrollPage>
+      {/* فقاعة الراعي (الجلسة 24): لا تظهر لحكم المباراة ولا لمن ينتظر تأكيده أو يعترض */}
+      {m && !d?.referee && !canConfirm && !disputing && <SponsorBubble banners={banners.data} screen="match" />}
       {m && <DisputeSheet visible={disputing} matchId={m.id} onClose={() => setDisputing(false)} onDone={() => { setDisputing(false); void page.reload(); }} />}
     </View>
   );

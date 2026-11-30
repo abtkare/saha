@@ -438,7 +438,7 @@ saha/
 | الفرق | `POST /teams` · `GET/PATCH /teams/:id` (ومعه `logoMediaId` و`ownerPhotoMediaId` و`ownerName`) · `GET /me/teams` · `POST /teams/join` (رمز الانضمام) · `POST /me/children/:id/teams` · `POST /teams/:id/join-code` · `GET/POST /teams/:id/players` · `PATCH/DELETE /teams/:id/players/:playerId` · `GET/POST/PATCH /teams/:id/verification` |
 | المباريات | `GET /matches?date=` · `GET /matches/:id` (ومعه الأحداث وحالة التأكيد ومهلة الاعتراض) · `PATCH /matches/:id` (الموعد والملعب والحكم) · `POST /matches/:id/result` (الحكم، مع `sheetMediaId`) · `GET /matches/:id/sheet` (صورة الورقة لأطراف المباراة فقط) · `POST /matches/:id/events` · `DELETE /matches/:id/events/:eventId` · `POST /matches/:id/confirm` · `POST /matches/:id/disputes` · `GET /me/matches` (مباريات الحكم، ونتائج تنتظر تأكيد فرقي) |
 | الإشعارات | `GET /me/notifications?unread=&after=` (after: الأحدث من رقم — للإشعارات المنسدلة، الجلسة 23) · `POST /me/notifications/:id/read` · `POST /me/notifications/read-all` · `POST /me/notifications/test` (إشعار تجريبي لي، 3 كل 10 دقائق) · `POST /me/push-tokens {token, platform}` · `DELETE /me/push-tokens {token}` |
-| المحتوى (عام) | `GET /home/hero` (الشرائح الحيّة + `refreshSeconds: 30`) · `GET /home/banners` (لوحات الراعي الدائم المفعّلة) · `POST /hero/:id/events {type: impression\|click, deviceId}` · `GET /news?limit=` · `GET /news/:slug` · `GET /pages/:slug` · `POST /sponsor-leads` («كن راعياً») · `GET /media/:id` (صور المحتوى العامة) |
+| المحتوى (عام) | `GET /home/hero` (الشرائح الحيّة + `refreshSeconds: 30`) · `GET /home/banners` (لوحات الراعي الدائم المفعّلة) · `POST /home/banners/:id/events {placement: bubble\|slide, type: impression\|click\|dismiss, deviceId, screen?}` (قياس الراعي الدائم، الدخول اختياري — الجلسة 24) · `POST /hero/:id/events {type: impression\|click, deviceId}` · `GET /news?limit=` · `GET /news/:slug` · `GET /pages/:slug` · `POST /sponsor-leads` («كن راعياً») · `GET /media/:id` (صور المحتوى العامة) |
 | الجوائز (الجلسة 16) | `GET /tournaments/:id/prizes` (المعلنة فقط) · `GET /prizes/archive?limit=&before=` · `GET /me/prizes` · `POST /me/prizes/:id/confirm` · `GET /admin/prizes?status=&tournamentId=` · `GET /admin/tournaments/:id/prizes` (+ المرشحون والاقتراحات) · `POST /admin/tournaments/:id/prizes/announce {announced, notify?}` · `POST /admin/prizes` · `PATCH/DELETE /admin/prizes/:id` · `POST /admin/prizes/:id/deliver {note?}` · `POST /admin/prizes/:id/undeliver` |
 | قرعة المشجعين (الجلسة 20) | `GET /draws` (الجارية والمتوقفة والمسحوبة خلال 30 يوماً) · `GET /draws/:id` · `GET /me/draws/:id` (اشتركت؟ يحق لي؟ فزت؟) · `POST /me/draws/:id/enter` · `GET/POST /admin/draws` · `GET/PATCH/DELETE /admin/draws/:id` · `POST /admin/draws/:id/status {status: open\|paused\|cancelled\|draft}` · `POST /admin/draws/:id/run` («اسحب الآن») · `POST /admin/draws/prizes/:id/deliver {delivered}` |
 | النتيجة النصية | `PATCH /matches/:id/live {text}` (حكم المباراة أو إدارة البطولة، يوم المباراة وقبل إدخال النتيجة) |
@@ -703,3 +703,29 @@ https://claude.ai/artifact/4yE5e1UHMKrKCDTAk2YCpD
   - **فقاعة 3 ثوانٍ** (`SponsorBubble` في الموقع والتطبيق) بعد 1.4 ثانية من فتح الرئيسية أو البطولة: صورة الراعي في حلقة ذهبية دوّارة، «برعاية» واسمه، لمعة، وشريط وقت؛ تنبثق بارتداد وتنكمش. بالتناوب إن تعدد الرعاة. النقر يفتح رابطه.
   - **شريحة ثابتة في الهيرو سلايدر** (`withBannerSlides`): قبل أول شريحة راعٍ، أو بعد الشريحة الأولى؛ الصورة كاملة على خلفية ليلية وشارة ذهبية «◆ الراعي الماسي» (من اسم اللوحة قبل «—»). معرّفها سالب فلا تُقاس في `slide_events`. بلا شرائح من اللوحة: «مباراة اليوم» البديلة ثم الراعي.
 - **التطبيق 0.12.0** (يحتاج نسخة TestFlight جديدة). لا migration.
+
+### الجلسة 24 — قواعد فقاعة الراعي الدائم (2026-11-30)
+- **ملاحظة المالك:** الفقاعة لم تظهر، ثم ظهرت في الموقع واختفت بسرعة. طلب: في **منتصف الشاشة** (الموقع والتطبيق)، **كاملة 5 ثوانٍ**، النقر ينقل لموقع/حساب الراعي، و**✕** يخفيها. ولم يكن محدداً كيف ومتى ولمن وكم مرة.
+- **سبب عدم الظهور:** كانت تبدأ بعد 1.4 ثانية من فتح الرئيسية وتنتهي عند 4.4 ثانية، وشاشة البداية تغطي الشاشة نحو 4.5 ثانية (أول فتح للموقع وكل فتح للتطبيق) — فكانت تُعرض كاملة تحتها. وفي التطبيق كانت داخل شاشة الرئيسية فتختفي تحت أي بطاقة مفتوحة فوقها.
+- **القواعد** (منطق خالص في `@saha/shared`: `BUBBLE_RULES`، `bubbleAudience`، `bubbleTouch`، `bubbleDecide`، `bubbleShown`، `bubbleReacted` + `test/sponsor-bubble.test.ts`):
+  - **الشكل:** بطاقة في منتصف الشاشة فوق خلفية معتمة خفيفة: صورة الراعي في حلقة ذهبية دوّارة، شارة الفئة («◆ الراعي الماسي» من الوصف قبل «—»)، «برعاية» والاسم، زر «زيارة الراعي ←» إن كان له رابط، لمعة، وشريط وقت 5 ثوانٍ. تنبثق (0.6 ث) ← **كاملة 5 ثوانٍ** ← تنكمش.
+  - **التفاعل:** النقر على البطاقة يفتح رابط الراعي (رابط https خارجي في نافذة جديدة/المتصفح؛ رابط داخلي في التطبيق نفسه). ✕ أو النقر خارجها أو Esc يخفيها.
+  - **أين:** الرئيسية، صفحة البطولة، صفحة المباراة فقط. لا تظهر في الإدخال واللوحة والدخول وبوابة الراعي، ولا في صفحة المباراة لحكمها أو لمدير فريق ينتظر تأكيده أو أثناء الاعتراض.
+  - **متى:** بعد انتهاء شاشة البداية، والصفحة ظاهرة، ولا إشعار منسدل ظاهر (تنتظره)، ثم **ثانيتان من الاستقرار**. لا إصرار: إن لم تتح فرصة خلال 90 ثانية في الصفحة تُترك.
+  - **كم مرة** (لكل جهاز، اليوم بتوقيت بغداد، الحد مجموع لكل الرعاة الدائمين):
+    | الفئة | في الجلسة | في اليوم | أقل فاصل |
+    |---|---|---|---|
+    | زائر أو مشجع | 1 | 3 | 45 دقيقة |
+    | لاعب (حساب مربوط بلاعب) | 1 | 3 | 45 دقيقة |
+    | مدير فريق | 1 | 2 | 90 دقيقة |
+    | حكم / مدير بطولة / لجنة انضباط | 1 | 1 | — |
+    | الإدارة والرعاة | 1 | 1 | — (لا تُحسب في الأرقام) |
+    الفئة = الدور الأكثر انشغالاً (الإدارة > الحكام والمنظمون > مدير الفريق > لاعب > مشجع)، ويعيدها `GET /me` في `bubbleAudience`. الجلسة = فتح بعد غياب 30 دقيقة.
+  - **الإرهاق:** 3 إغلاقات متتالية بـ ✕ بلا نقرة ← فقاعة واحدة يومياً لمدة 7 أيام. النقرة تصفّر العدّ.
+  - **التناوب:** الأقل ظهوراً لهذا الجهاز اليوم أولاً، ثم بترتيب اللوحة.
+  - **الشريحة الثابتة في الهيرو سلايدر تبقى دائماً** بلا حد (جزء من التدوير الطبيعي).
+- **القياس** (migration `0014_banner_events`): جدول `banner_events` (placement bubble/slide، type impression/click/dismiss، الجهاز، الفئة، الشاشة، اليوم) + قيود CHECK. الظهور يُحسب بعد ثانية كاملة من الظهور والصفحة ظاهرة. الخادم يفرض: الشريحة ظهور واحد/جهاز/يوم، الفقاعة حتى 3/جهاز/يوم (`BUBBLE_SERVER_MAX_PER_DAY`)، ولكل ظهور نقرة أو إغلاق واحد فقط، والإدارة والرعاة لا يُسجَّلون. **قرار:** أرقام الراعي الدائم منفصلة عن أرقام الشرائح المدفوعة، ولا تدخل في أهداف قرعة المشجعين (تغيير شرط قرعة جارية قرار للمالك).
+- **اللوحة** `/admin/banners`: شرح القواعد، إحصاءات 30 يوماً لكل لوحة (ظهور الفقاعة وعدد الأجهزة والنقرات ونسبة النقر والإغلاق، وظهور الشريحة ونقراتها)، وزر «معاينة الفقاعة» (لا يُحسب). **تقرير أداء الرعاة** فيه قسم «الراعي الدائم — الفقاعة والشريحة الثابتة».
+- **الملفات:** الموقع `components/sponsor-banners.tsx` (`SponsorBubble`، `BubbleView`، `BubblePreview`، `bannerEvent`) و`app/saha-live.css`؛ التطبيق `components/sponsor-bubble.tsx` (الشاشة تطلب بـ `SponsorBubble` والمضيف الواحد `BubbleHost` في `App.tsx` يعرضها فوق كل شيء، و`drop-notes.tsx` يخبره بالإشعار المنسدل). لقطات CI الجديدة 54–55؛ اللقطات الأخرى تُلتقط والحد اليومي مستنفد كي لا تغطيها الفقاعة.
+- **التطبيق 0.13.0** (يحتاج نسخة TestFlight جديدة).
+

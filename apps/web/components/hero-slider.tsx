@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RESULT_STATUS_LABELS } from '@saha/shared';
 import type { Banner, Hero, HeroSlide, MatchItem } from '@/lib/api';
 import { deviceId } from '@/lib/client';
+import { bannerEvent } from './sponsor-banners';
 import { kickoffTime, scoreText } from '@/lib/format';
 import { Crest } from './cards';
 import { AppPitch } from './app-ui';
@@ -11,7 +12,9 @@ const AUTO_MS = 6000;
 
 /** تسجيل ظهور/نقرة — الخادم يحسب مرة واحدة لكل جهاز في اليوم، والنقرة بعد ظهور فقط */
 function track(id: number, type: 'impression' | 'click') {
-  if (id < 0) return; // شرائح الراعي الدائم و«مباراة اليوم» البديلة ليست في جدول الشرائح
+  // شريحة الراعي الدائم (معرّفها -1000 - رقم اللوحة) تُقاس في banner_events (الجلسة 24)
+  if (id <= -1000) { bannerEvent(-1000 - id, 'slide', type); return; }
+  if (id < 0) return; // «مباراة اليوم» البديلة ليست في جدول الشرائح
   try {
     void fetch(`/api/v1/hero/${id}/events`, {
       method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },

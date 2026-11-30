@@ -182,7 +182,7 @@ export function TournamentScreen({ slug }: { slug: string }) {
           </>
         )}
       </ScrollPage>
-      <SponsorBubble banners={d?.banners} safeBottom />
+      <SponsorBubble banners={d?.banners} screen="tournament" />
     </View>
   );
 }

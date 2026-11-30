@@ -523,3 +523,114 @@ export function matchRoundLabel(m: { stage?: string | null; round?: number | nul
   if (m.round) return `${m.stage === 'group' ? 'المجموعات · ' : ''}الجولة ${m.round}`;
   return m.stage ? STAGE_LABELS[m.stage] ?? null : null;
 }
+
+/* ───────────────────────── فقاعة الراعي الدائم (الجلسة 24) ─────────────────────────
+ * متى ولمن وكم مرة تظهر الفقاعة. منطق خالص مشترك بين الموقع والتطبيق والخادم، يُختبر وحده.
+ * الحالة تُحفظ في الجهاز (localStorage / AsyncStorage)، والخادم يفرض الحد اليومي نفسه عند القياس.
+ */
+
+/** فئة المشاهد: الأكثر انشغالاً بعمل في المنصة يرى الفقاعة أقل */
+export type BubbleAudience = 'fan' | 'player' | 'team_manager' | 'official' | 'staff';
+export const BUBBLE_AUDIENCE_LABELS: Record<BubbleAudience, string> = {
+  fan: 'زائر أو مشجع', player: 'لاعب', team_manager: 'مدير فريق', official: 'حكم أو مدير بطولة أو لجنة', staff: 'الإدارة والرعاة',
+};
+
+/** الحدود — لكل جهاز، باليوم بتوقيت بغداد، ومجموعة لكل الرعاة الدائمين معاً */
+export const BUBBLE_RULES: Record<BubbleAudience, { perDay: number; gapMin: number }> = {
+  fan: { perDay: 3, gapMin: 45 },
+  player: { perDay: 3, gapMin: 45 },
+  team_manager: { perDay: 2, gapMin: 90 },
+  official: { perDay: 1, gapMin: 0 },
+  staff: { perDay: 1, gapMin: 0 }, // يرونها للتأكد منها، ولا تُحسب في أرقام الراعي
+};
+export const BUBBLE_SHOW_MS = 5000;          // مدة الظهور الكامل (بعد اكتمال الانبثاق) — طلب المالك
+export const BUBBLE_SETTLE_MS = 2000;        // بعد استقرار الشاشة (وبعد شاشة البداية)
+export const BUBBLE_SESSION_GAP_MIN = 30;    // غياب 30 دقيقة = جلسة جديدة
+export const BUBBLE_PER_SESSION = 1;
+export const BUBBLE_VIEWABLE_MS = 1000;      // لا يُحسب ظهوراً إلا إن بقيت ظاهرة ثانية كاملة
+export const BUBBLE_FATIGUE_DISMISSALS = 3;  // 3 إغلاقات متتالية بلا نقرة…
+export const BUBBLE_FATIGUE_DAYS = 7;        // …= فقاعة واحدة يومياً لمدة 7 أيام
+/** أقصى ظهور فقاعة يقبله الخادم لجهاز واحد في اليوم (أعلى حد بين الفئات) */
+export const BUBBLE_SERVER_MAX_PER_DAY = 3;
+/** الشاشات التي تظهر فيها — لا تظهر أبداً في الإدخال والإدارة والدخول وبوابة الراعي */
+export const BUBBLE_SCREENS = ['home', 'tournament', 'match'] as const;
+export type BubbleScreen = (typeof BUBBLE_SCREENS)[number];
+
+export function bubbleAudience(roles: readonly string[] | null | undefined, isPlayer = false): BubbleAudience {
+  const r = roles ?? [];
+  if (r.some((x) => x === 'super_admin' || x === 'content_editor' || x === 'sponsor_manager' || x === 'sponsor_viewer')) return 'staff';
+  if (r.some((x) => x === 'referee' || x === 'tournament_manager' || x === 'discipline_committee')) return 'official';
+  if (r.includes('team_manager')) return 'team_manager';
+  return isPlayer ? 'player' : 'fan';
+}
+
+/** اليوم بتوقيت بغداد (UTC+3 ثابت، بلا توقيت صيفي) */
+export function baghdadDay(t: number): string {
+  return new Date(t + 3 * 3600_000).toISOString().slice(0, 10);
+}
+
+export interface BubbleState {
+  day: string;                       // يوم العدّ
+  count: number;                     // ظهور اليوم
+  last: number;                      // آخر ظهور (ms)
+  seen: Record<string, number>;      // ظهور كل راعٍ اليوم (للتناوب)
+  sessionAt: number;                 // بداية الجلسة الحالية
+  sessionCount: number;
+  activeAt: number;                  // آخر نشاط (لتحديد الجلسة)
+  dismissStreak: number;             // إغلاقات متتالية بلا نقرة
+  quietUntil: number;                // نهاية فترة «فقاعة واحدة يومياً»
+}
+export const BUBBLE_EMPTY: BubbleState = { day: '', count: 0, last: 0, seen: {}, sessionAt: 0, sessionCount: 0, activeAt: 0, dismissStreak: 0, quietUntil: 0 };
+
+export function parseBubbleState(raw: string | null | undefined): BubbleState {
+  try {
+    const v = raw ? JSON.parse(raw) : null;
+    if (!v || typeof v !== 'object') return { ...BUBBLE_EMPTY };
+    const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
+    const seen: Record<string, number> = {};
+    if (v.seen && typeof v.seen === 'object') for (const [k, x] of Object.entries(v.seen)) seen[k] = n(x);
+    return { day: typeof v.day === 'string' ? v.day : '', count: n(v.count), last: n(v.last), seen, sessionAt: n(v.sessionAt), sessionCount: n(v.sessionCount), activeAt: n(v.activeAt), dismissStreak: n(v.dismissStreak), quietUntil: n(v.quietUntil) };
+  } catch { return { ...BUBBLE_EMPTY }; }
+}
+
+/** يجدد اليوم والجلسة قبل أي قرار: يوم جديد يصفّر العدّ، وغياب 30 دقيقة يبدأ جلسة جديدة */
+export function bubbleTouch(s: BubbleState, now: number): BubbleState {
+  const day = baghdadDay(now);
+  let next = s.day === day ? { ...s } : { ...s, day, count: 0, seen: {} };
+  if (!next.activeAt || now - next.activeAt >= BUBBLE_SESSION_GAP_MIN * 60_000) next = { ...next, sessionAt: now, sessionCount: 0 };
+  return { ...next, activeAt: now };
+}
+
+export type BubbleBlock = 'none' | 'day_cap' | 'session_cap' | 'gap' | 'screen';
+
+/**
+ * هل تظهر الآن، وأي راعٍ؟ الراعي = الأقل ظهوراً لهذا الجهاز اليوم، ثم بترتيب اللوحة.
+ * الحالة يجب أن تكون قد مرّت بـ bubbleTouch.
+ */
+export function bubbleDecide(
+  s: BubbleState, now: number, audience: BubbleAudience, screen: string, bannerIds: readonly number[],
+): { show: true; bannerId: number } | { show: false; reason: BubbleBlock } {
+  if (!bannerIds.length) return { show: false, reason: 'none' };
+  if (!(BUBBLE_SCREENS as readonly string[]).includes(screen)) return { show: false, reason: 'screen' };
+  const rule = BUBBLE_RULES[audience];
+  const perDay = now < s.quietUntil ? Math.min(1, rule.perDay) : rule.perDay;
+  if (s.count >= perDay) return { show: false, reason: 'day_cap' };
+  if (s.sessionCount >= BUBBLE_PER_SESSION) return { show: false, reason: 'session_cap' };
+  if (s.last && now - s.last < rule.gapMin * 60_000) return { show: false, reason: 'gap' };
+  let best = bannerIds[0];
+  for (const id of bannerIds) if ((s.seen[id] ?? 0) < (s.seen[best] ?? 0)) best = id;
+  return { show: true, bannerId: best };
+}
+
+export function bubbleShown(s: BubbleState, now: number, bannerId: number): BubbleState {
+  return { ...s, count: s.count + 1, sessionCount: s.sessionCount + 1, last: now, seen: { ...s.seen, [bannerId]: (s.seen[bannerId] ?? 0) + 1 } };
+}
+
+/** نقرة تصفّر الإرهاق؛ إغلاق يدوي يزيده، والثالث المتتالي يبدأ أسبوع «فقاعة واحدة يومياً» */
+export function bubbleReacted(s: BubbleState, now: number, action: 'click' | 'dismiss'): BubbleState {
+  if (action === 'click') return { ...s, dismissStreak: 0 };
+  const streak = s.dismissStreak + 1;
+  return streak >= BUBBLE_FATIGUE_DISMISSALS
+    ? { ...s, dismissStreak: 0, quietUntil: now + BUBBLE_FATIGUE_DAYS * 86_400_000 }
+    : { ...s, dismissStreak: streak };
+}

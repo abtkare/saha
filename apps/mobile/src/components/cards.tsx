@@ -1,7 +1,6 @@
 /** بطاقات «ساحة» في التطبيق — نفس تصميم «رئيسية التطبيق»: المباراة، البطولة، الترتيب، الخبر، والهيرو سلايدر */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Image, Linking, PanResponder, Pressable, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RESULT_STATUS_LABELS, TOURNAMENT_FORMAT_LABELS, TOURNAMENT_KIND_LABELS, TOURNAMENT_STATUS_LABELS, kickoffCountdown, matchDayWord, matchRoundLabel, matchWinner } from '@saha/shared';
 import { api, deviceId } from '../api';
 import { WEB_URL } from '../config';
@@ -12,6 +11,7 @@ import { kickoffDay, kickoffTime, relativeTime, scoreText, shortDate, signed } f
 import type { Banner, Hero, HeroSlide, MatchItem, NewsItem, StandingRow, TeamRef, TournamentSummary, Zone } from '../types';
 import { Icon, PitchLines } from './icons';
 import { Avatar, Card, Chip, Crest, Progress, StatusBadge } from './ui';
+import { bannerEvent } from './sponsor-bubble';
 
 /**
  * بطاقة المباراة (الجلسة 23) — نفس بطاقة الموقع بشكلين:
@@ -373,7 +373,9 @@ export function HeroSlider({ hero, onRefresh, banners, fallback }: { hero: Hero 
 }
 
 async function track(id: number, type: 'impression' | 'click') {
-  if (id < 0) return; // الراعي الدائم و«مباراة اليوم» البديلة ليست في جدول الشرائح
+  // شريحة الراعي الدائم (معرّفها -1000 - رقم اللوحة) تُقاس في banner_events (الجلسة 24)
+  if (id <= -1000) { await bannerEvent(-1000 - id, 'slide', type); return; }
+  if (id < 0) return; // «مباراة اليوم» البديلة ليست في جدول الشرائح
   try { await api(`/hero/${id}/events`, { method: 'POST', auth: false, body: { type, deviceId: await deviceId() } }); } catch { /* القياس لا يوقف التطبيق */ }
 }
 
@@ -498,79 +500,8 @@ export function FeaturedFallback({ m }: { m: MatchItem }) {
 }
 
 
-/**
- * الراعي الدائم (الجلسة 23): لم يعد لوحة ثابتة تحت السلايدر.
- * • فقاعة منبثقة أسفل الشاشة 3 ثوانٍ: صورة الراعي داخل حلقة ذهبية دوّارة، «برعاية» واسمه، ولمعة تمر عليها،
- *   تنبثق بارتداد ثم تنكمش وتختفي — مرة عند فتح الشاشة. النقر يفتح موقع الراعي.
- * • ودائماً شريحة ثابتة في الهيرو سلايدر (withBannerSlides).
- */
-export const BUBBLE_MS = 3000;
-let bubbleTurn = 0;
-
-export function SponsorBubble({ banners, safeBottom }: { banners: Banner[] | null | undefined; safeBottom?: boolean }) {
-  const { openPath } = useNav();
-  const inset = useSafeAreaInsets();
-  const [b, setB] = useState<Banner | null>(null);
-  const pop = useRef(new Animated.Value(0)).current;
-  const spin = useRef(new Animated.Value(0)).current;
-  const shine = useRef(new Animated.Value(0)).current;
-  const timer = useRef(new Animated.Value(1)).current;
-  const ids = (banners ?? []).map((x) => x.id).join(',');
-
-  useEffect(() => {
-    const list = banners ?? [];
-    if (!list.length) return;
-    const pick = list[bubbleTurn++ % list.length];
-    const t1 = setTimeout(() => {
-      setB(pick);
-      pop.setValue(0); spin.setValue(0); shine.setValue(0); timer.setValue(1);
-      Animated.spring(pop, { toValue: 1, friction: 5, tension: 90, useNativeDriver: true }).start();
-      Animated.loop(Animated.timing(spin, { toValue: 1, duration: 2400, easing: Easing.linear, useNativeDriver: true })).start();
-      Animated.timing(shine, { toValue: 1, duration: 1300, delay: 500, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start();
-      Animated.timing(timer, { toValue: 0, duration: BUBBLE_MS, easing: Easing.linear, useNativeDriver: true }).start();
-    }, 1400);
-    const t2 = setTimeout(() => {
-      Animated.timing(pop, { toValue: 0, duration: 420, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => { spin.stopAnimation(); setB(null); });
-    }, 1400 + BUBBLE_MS - 420);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [ids]);
-
-  if (!b) return null;
-  const name = b.sponsor?.nameAr ?? b.labelAr;
-  const open = () => {
-    const href = b.linkUrl;
-    if (!href) return;
-    if (/^https?:/.test(href)) {
-      const local = href.replace(/^https?:\/\/[^/]+/, '');
-      if (href.startsWith(WEB_URL) && openPath(local)) return;
-      void Linking.openURL(href);
-    } else openPath(href);
-  };
-  const rotate = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 18 + (safeBottom ? inset.bottom : 0), alignItems: 'center', zIndex: 50 }}>
-      <Animated.View style={{ opacity: pop, transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) }, { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] }) }] }}>
-        <Pressable onPress={open} disabled={!b.linkUrl} accessibilityRole={b.linkUrl ? 'link' : 'text'} accessibilityLabel={`برعاية ${name}`}
-          style={{ flexDirection: row, alignItems: 'center', gap: 12, maxWidth: 340, paddingVertical: 8, paddingHorizontal: 8, ...(row === 'row' ? { paddingEnd: 20 } : { paddingStart: 20 }), borderRadius: 999, overflow: 'hidden',
-            backgroundColor: '#0E1A24', borderWidth: 1, borderColor: 'rgba(242,183,5,0.5)', shadowColor: '#0E1A24', shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 }}>
-          <View style={{ width: 58, height: 58, alignItems: 'center', justifyContent: 'center' }}>
-            <Animated.View style={{ position: 'absolute', width: 58, height: 58, borderRadius: 29, borderWidth: 3, borderColor: '#F2B705', borderTopColor: '#FFF1B8', borderBottomColor: '#B07F00', transform: [{ rotate }] }} />
-            <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', backgroundColor: '#0E1A24' }}>
-              <Image source={{ uri: absolute(b.imageUrl) }} resizeMode="cover" style={{ width: 48, height: 48 }} />
-            </View>
-          </View>
-          <View style={{ flexShrink: 1 }}>
-            <T v="tiny" size={11} color="#F2B705">برعاية</T>
-            <T v="h3" size={15} color="#FFFFFF" numberOfLines={1}>{name}</T>
-          </View>
-          <Animated.View pointerEvents="none" style={{ position: 'absolute', top: -20, bottom: -20, width: 60, backgroundColor: 'rgba(255,255,255,0.18)',
-            transform: [{ translateX: shine.interpolate({ inputRange: [0, 1], outputRange: [-120, 380] }) }, { rotate: '18deg' }] }} />
-          <Animated.View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 3, backgroundColor: '#F2B705', transform: [{ scaleX: timer }] }} />
-        </Pressable>
-      </Animated.View>
-    </View>
-  );
-}
+/** فقاعة الراعي الدائم (الجلسة 24): الشاشة تطلبها والمضيف في App.tsx يعرضها في منتصف الشاشة */
+export { SponsorBubble } from './sponsor-bubble';
 
 /** الراعي الدائم شريحةً ثابتة في السلايدر: قبل أول شريحة راعٍ، أو بعد الشريحة الأولى. معرّفها سالب (لا تُقاس) */
 export function withBannerSlides(slides: HeroSlide[], banners: Banner[] | null | undefined): HeroSlide[] {

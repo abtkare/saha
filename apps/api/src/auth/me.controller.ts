@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
-import { isMinor, ROLE_LABELS } from '@saha/shared';
+import { bubbleAudience, isMinor, ROLE_LABELS } from '@saha/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { AppError } from '../common/arabic-error.filter';
@@ -22,8 +22,11 @@ export class MeController {
       where: { id: req.auth.userId },
       select: { id: true, phone: true, email: true, fullName: true, birthYear: true, status: true, guardianId: true, totpEnabled: true },
     });
+    // فئة المشاهد لفقاعة الراعي الدائم (الجلسة 24): لاعب إن كان حسابه مربوطاً بلاعب
+    const isPlayer = !req.auth.grants.length && !!(await this.prisma.player.findUnique({ where: { userId: u.id }, select: { id: true } }));
     return {
       ...u,
+      bubbleAudience: bubbleAudience(req.auth.grants.map((g) => g.role), isPlayer),
       roles: req.auth.grants.map((g) => ({ ...g, label: ROLE_LABELS[g.role] })),
       permissions: this.auth.permissions(req.auth),
       mfa: req.auth.mfa,
