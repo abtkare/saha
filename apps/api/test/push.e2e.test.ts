@@ -216,9 +216,10 @@ describe('الإرسال', () => {
     const none = await api('GET', `/me/notifications?after=${last}`, undefined, a.token);
     expect(none.status).toBe(200);
     expect(none.body.items).toEqual([]);
-    const id1 = await notifyDb(a.id, 'منسدل 1');
-    const id2 = await notifyDb(a.id, 'منسدل 2');
-    await notifyDb(b.id, 'ليس لـ أ');
+    // أقدم من 30 دقيقة حتى لا تُرسل للهواتف فتتداخل مع اختبارات الإرسال التالية؛ الترتيب بالرقم لا بالوقت
+    const id1 = await notifyDb(a.id, 'منسدل 1', {}, '2 hours');
+    const id2 = await notifyDb(a.id, 'منسدل 2', {}, '3 hours');
+    await notifyDb(b.id, 'ليس لـ أ', {}, '2 hours');
     const r = await api('GET', `/me/notifications?after=${last}`, undefined, a.token);
     expect(r.body.items.map((n: any) => n.id)).toEqual([id2, id1]);
     expect(r.body.unread).toBeGreaterThanOrEqual(2);
