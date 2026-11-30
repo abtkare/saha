@@ -177,6 +177,9 @@ jobs:
           curl -sf localhost:8098/prizes | grep -q 'سجل الجوائز'
           curl -sf localhost:8098/prizes/mine > /dev/null
           curl -sf localhost:8098/admin/prizes > /dev/null
+          curl -sf localhost:8098/admin/reports > /dev/null
+          curl -sf localhost:8098/admin/reports/executive > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8098/api/v1/reports)" = "401"
           curl -sf "localhost:8098/api/v1/prizes/archive" | grep -q '"totals"'
           curl -sf "localhost:8098/api/v1/tournaments/baghdad-sahat-2026/prizes" | grep -q '"prizes"'
           # الجلسة 7: خادم التطبيق لـ Expo Go

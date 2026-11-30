@@ -91,6 +91,16 @@ function Portal() {
         <label className="field"><span>إلى</span><input type="date" value={range.to} min={range.from} max={today()} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} /></label>
       </div>
 
+      {sponsorId && (
+        <div className="card rp-portal-cta no-print">
+          <span><b>التقارير الرسمية</b><small className="muted">تقرير أداء احترافي برقم مرجعي وملخص تنفيذي، ومقارنة بالفترة السابقة، وتقرير قرعة المشجعين — جاهز للطباعة وPDF وExcel.</small></span>
+          <span className="row">
+            <a className="btn btn-sm btn-primary" href={`/admin/reports/sponsors?sponsorId=${sponsorId}&from=${range.from}&to=${range.to}`}>تقرير أداء الرعاة</a>
+            <a className="btn btn-sm" href={`/admin/reports/draws?sponsorId=${sponsorId}&from=${range.from}&to=${range.to}`}>تقرير القرعة</a>
+          </span>
+        </div>
+      )}
+
       {error && <p className="form-error" role="alert">{error}</p>}
       {sponsors?.length === 0 && <div className="card empty-card">حسابك غير مربوط براعٍ بعد. تواصل مع فريق ساحة.</div>}
       {loading && !report && <p className="muted">جارٍ تحميل التقرير…</p>}

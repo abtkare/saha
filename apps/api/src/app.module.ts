@@ -26,6 +26,7 @@ import { PrizesAdminController, PrizesPublicController, PrizesService } from './
 import { ShowcaseController, ShowcaseService } from './demo/showcase';
 import { AnalyticsController, AnalyticsService } from './content/analytics-admin';
 import { DrawSweeper, DrawsController, DrawsPublicController, DrawsService } from './draws/draws';
+import { ReportsController, ReportsService } from './reports/reports';
 
 @Module({
   imports: [PrismaModule, AuditModule, AuthModule],
@@ -40,12 +41,13 @@ import { DrawSweeper, DrawsController, DrawsPublicController, DrawsService } fro
     PrizesPublicController, PrizesAdminController,
     ShowcaseController, AnalyticsController,
     DrawsPublicController, DrawsController,
+    ReportsController,
   ],
   providers: [
     TournamentsService, TournamentManageService, MatchesService, MatchManageService, TeamsService,
     ResultsService, ResultSweeper, NotificationsService, PushService, UploadsService,
     SlidesService, SponsorsService, SponsorRequestsService, PostsService, BannersService, PrizesService, ShowcaseService, AnalyticsService,
-    DrawsService, DrawSweeper,
+    DrawsService, DrawSweeper, ReportsService,
   ],
 })
 export class AppModule {}

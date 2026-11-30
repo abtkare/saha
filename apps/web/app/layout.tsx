@@ -9,6 +9,7 @@ import './saha.css';
 import './saha-pages.css';
 import './saha-draw.css';
 import './saha-app.css';
+import './saha-reports.css';
 
 export const metadata: Metadata = {
   title: { default: `${brand.name} — ${brand.tagline}`, template: `%s · ${brand.name}` },
